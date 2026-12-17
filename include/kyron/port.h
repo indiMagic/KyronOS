@@ -2,6 +2,7 @@
 #ifndef KYRON_PORT_H
 #define KYRON_PORT_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 /* Writes one line to the system log. */
@@ -14,5 +15,18 @@ void port_pod_memory(uint8_t **base, uint32_t *size);
 uint16_t port_pod_arch(void);
 /* Tells the port which OS task must run sandboxed; NULL for none. */
 void port_pod_task(const void *task);
+
+/* Returns the RGB565 frame being drawn (stride = width); it is not yet visible. */
+uint16_t *port_display_buffer(uint16_t *width, uint16_t *height);
+/* Shows the drawn frame; the next buffer starts with the same contents. */
+void port_display_present(void);
+/* True once for each new touch, with its screen position. */
+bool port_touch(uint16_t *x, uint16_t *y);
+/* Returns the next developer console character, or -1 if there is none. */
+int port_console_getc(void);
+/* Number of places a Pod image can be stored. */
+uint32_t port_pod_store_count(void);
+/* Returns stored Pod image number index and the room it has. */
+uint8_t *port_pod_store(uint32_t index, uint32_t *size);
 
 #endif

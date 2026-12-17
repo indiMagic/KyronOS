@@ -16,6 +16,29 @@ add_executable(kyronos
     ../../kernel/pod_image.c
     ../../kernel/os/os_freertos.c
     ../../services/kgate/kgate.c
+    ../../services/graphics/graphics.c
+    ../../services/graphics/font/font16.c
+    ../../services/graphics/font/font24.c
+    ../../services/home/home.c
+    src/display.c
+    src/console.c
+    vendor/bsp/STM32H747I-DISCO/stm32h747i_discovery_lcd.c
+    vendor/bsp/STM32H747I-DISCO/stm32h747i_discovery_ts.c
+    vendor/bsp/STM32H747I-DISCO/stm32h747i_discovery_bus.c
+    vendor/bsp/Components/nt35510/nt35510.c
+    vendor/bsp/Components/nt35510/nt35510_reg.c
+    vendor/bsp/Components/otm8009a/otm8009a.c
+    vendor/bsp/Components/otm8009a/otm8009a_reg.c
+    vendor/bsp/Components/adv7533/adv7533.c
+    vendor/bsp/Components/adv7533/adv7533_reg.c
+    vendor/bsp/Components/ft6x06/ft6x06.c
+    vendor/bsp/Components/ft6x06/ft6x06_reg.c
+    vendor/hal/src/stm32h7xx_hal_ltdc.c
+    vendor/hal/src/stm32h7xx_hal_ltdc_ex.c
+    vendor/hal/src/stm32h7xx_hal_dsi.c
+    vendor/hal/src/stm32h7xx_hal_dma2d.c
+    vendor/hal/src/stm32h7xx_hal_i2c.c
+    vendor/hal/src/stm32h7xx_hal_i2c_ex.c
     ../../third_party/FreeRTOS/tasks.c
     ../../third_party/FreeRTOS/list.c
     ../../third_party/FreeRTOS/portable/GCC/ARM_CM7/r0p1/port.c
@@ -44,6 +67,8 @@ target_include_directories(kyronos PRIVATE
     ../../kernel
     ../../kernel/os
     ../../services/kgate
+    ../../services/graphics
+    ../../services/home
     ../../third_party/FreeRTOS/include
     ../../third_party/FreeRTOS/portable/GCC/ARM_CM7/r0p1
 )
@@ -52,9 +77,15 @@ target_include_directories(kyronos SYSTEM PRIVATE
     vendor/cmsis/device
     vendor/hal/inc
     vendor/bsp/STM32H747I-DISCO
+    vendor/bsp/Components/Common
     vendor/bsp/Components/is42s32800j
 )
 target_compile_definitions(kyronos PRIVATE STM32H747xx CORE_CM7 USE_HAL_DRIVER)
+
+# Warnings in unmodified vendor code are not ours to fix.
+get_target_property(all_sources kyronos SOURCES)
+list(FILTER all_sources INCLUDE REGEX "^vendor/")
+set_source_files_properties(${all_sources} PROPERTIES COMPILE_OPTIONS -w)
 
 set(CPU_FLAGS -mcpu=cortex-m7 -mthumb -mfpu=fpv5-d16 -mfloat-abi=hard)
 target_compile_options(kyronos PRIVATE

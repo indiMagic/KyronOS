@@ -1,5 +1,6 @@
-# Copies a built Pod into the Pod slot in SDRAM over ST-LINK while KyronOS is running.
-param([string]$Pod = 'hello')
+# Copies a built Pod into a place (0-7) of the SDRAM Pod store over ST-LINK while KyronOS
+# is running. Home shows it as an icon.
+param([string]$Pod = 'hello', [ValidateRange(0, 7)][int]$Place = 0)
 
 $ErrorActionPreference = 'Stop'
 $root = Resolve-Path (Join-Path $PSScriptRoot '..\..')
@@ -13,5 +14,5 @@ if (-not $cli) { $cli = (Get-Command STM32_Programmer_CLI).Source }
 # The programmer picks the file type from the extension.
 $bin = Join-Path (Split-Path $kpod) "$Pod.push.bin"
 Copy-Item $kpod $bin -Force
-& $cli -c port=SWD mode=HOTPLUG -w $bin 0xD0400000
+& $cli -c port=SWD mode=HOTPLUG -w $bin ('0x{0:X8}' -f (0xD0800000L + $Place * 0x10000L))
 if ($LASTEXITCODE -ne 0) { throw 'Push failed' }

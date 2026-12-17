@@ -1,0 +1,23 @@
+/* Drawing into the port's framebuffer. The graphics service is its only user (GFX-02). */
+#ifndef KYRON_GRAPHICS_H
+#define KYRON_GRAPHICS_H
+
+#include <stdint.h>
+
+#define GFX_RGB(r, g, b) ((uint16_t)((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3)))
+
+typedef struct {
+    int x, y, w, h;
+} gfx_rect_t;
+
+void gfx_size(int *width, int *height);
+gfx_rect_t gfx_screen(void);
+/* Fills rect, clipped to clip and the screen. */
+void gfx_fill(gfx_rect_t clip, gfx_rect_t rect, uint16_t color);
+/* Draws len characters with transparent background; large selects the 24-pixel font. */
+void gfx_text(gfx_rect_t clip, int x, int y, const char *text, int len, uint16_t color, int large);
+int gfx_text_width(int len, int large);
+/* Shows what has been drawn since the last call, if anything. */
+void gfx_present(void);
+
+#endif

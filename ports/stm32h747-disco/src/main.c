@@ -28,5 +28,13 @@ int main(void)
     }
     board_log("SDRAM ok");
     port_sandbox_init();
+    if (!port_display_init()) {
+        board_log("Display failed");
+        board_panic();
+    }
+    if (!port_touch_init()) {
+        board_log("WARNING: touch controller not found");
+    }
+    port_console_init();
     kernel_start();
 }

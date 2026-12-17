@@ -2,7 +2,6 @@
 #ifndef KYRON_KGATE_SERVICE_H
 #define KYRON_KGATE_SERVICE_H
 
-#include <stdbool.h>
 #include <stdint.h>
 
 typedef struct {
@@ -12,7 +11,13 @@ typedef struct {
     uint32_t size;
 } kgate_pod_t;
 
-/* Returns false if the Pod has ended; *result is the value handed back to it. */
-bool kgate_call(const kgate_pod_t *pod, uint32_t number, uint32_t a0, uint32_t a1, uint32_t *result);
+typedef enum {
+    KGATE_DONE,  /* resume the Pod with *result */
+    KGATE_SLEEP, /* resume it after *sleep_ms */
+    KGATE_END,   /* the Pod is finished */
+} kgate_action_t;
+
+kgate_action_t kgate_call(const kgate_pod_t *pod, uint32_t number, uint32_t a0, uint32_t a1,
+                          uint32_t *result, uint32_t *sleep_ms);
 
 #endif

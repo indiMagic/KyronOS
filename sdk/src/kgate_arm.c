@@ -29,3 +29,19 @@ _Noreturn void kg_exit(int32_t code)
     for (;;) {
     }
 }
+
+uint32_t kg_screen_size(void)    { return kg_call(KG_CALL_SCREEN_SIZE, 0, 0); }
+
+int32_t kg_fill_rect(int x, int y, int w, int h, uint16_t color)
+{
+    const kg_draw_t d = {(int16_t)x, (int16_t)y, (int16_t)w, (int16_t)h, color, 0, 0};
+
+    return (int32_t)kg_call(KG_CALL_FILL, (uint32_t)&d, 0);
+}
+
+int32_t kg_draw_text(int x, int y, const char *text, uint32_t len, uint16_t color)
+{
+    const kg_draw_t d = {(int16_t)x, (int16_t)y, 0, 0, color, (uint16_t)len, (uint32_t)text};
+
+    return (int32_t)kg_call(KG_CALL_TEXT, (uint32_t)&d, 0);
+}

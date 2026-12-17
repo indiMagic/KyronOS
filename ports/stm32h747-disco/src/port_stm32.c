@@ -44,6 +44,17 @@ uint16_t port_pod_arch(void)
     return KPOD_ARCH_ARMV7EM;
 }
 
+uint32_t port_pod_store_count(void)
+{
+    return POD_STORE_COUNT;
+}
+
+uint8_t *port_pod_store(uint32_t index, uint32_t *size)
+{
+    *size = POD_STORE_SIZE;
+    return (uint8_t *)(POD_STORE_ADDR + (index % POD_STORE_COUNT) * POD_STORE_SIZE);
+}
+
 void port_pod_task(const void *task)
 {
     pod_tcb = task;
@@ -64,7 +75,18 @@ void port_sandbox_init(void)
 
     HAL_MPU_Disable();
     region.Enable = MPU_REGION_ENABLE;
-    region.Number = MPU_REGION_NUMBER0;
+    region.Number = MPU_REGION_NUMBER0; /* all SDRAM: normal memory, privileged only */
+    region.BaseAddress = SDRAM_ADDR;
+    region.Size = MPU_REGION_SIZE_32MB;
+    region.AccessPermission = MPU_REGION_PRIV_RW;
+    region.DisableExec = MPU_INSTRUCTION_ACCESS_DISABLE;
+    region.TypeExtField = MPU_TEX_LEVEL1;
+    region.IsBufferable = MPU_ACCESS_NOT_BUFFERABLE;
+    region.IsCacheable = MPU_ACCESS_NOT_CACHEABLE;
+    region.IsShareable = MPU_ACCESS_NOT_SHAREABLE;
+    HAL_MPU_ConfigRegion(&region);
+
+    region.Number = MPU_REGION_NUMBER1; /* the Pod slot overrides it */
     region.BaseAddress = POD_SLOT_ADDR;
     region.Size = MPU_REGION_SIZE_4MB;
     region.AccessPermission = MPU_REGION_FULL_ACCESS;

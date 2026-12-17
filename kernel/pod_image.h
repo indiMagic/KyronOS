@@ -8,7 +8,7 @@
 #include "kyron/pod.h"
 
 /* Returns NULL if the image in the slot may run, else the reason it may not.
- * image points at the slot's contents; slot_addr is the address the Pod sees. */
+ * image points at the image's contents; slot_addr is the address the Pod sees. */
 const char *kpod_check(const uint8_t *image, uint32_t slot_addr, uint32_t slot_size, uint16_t arch);
 
 /* True if [ptr, ptr + len) lies inside [base, base + size) (GATE-04). */
