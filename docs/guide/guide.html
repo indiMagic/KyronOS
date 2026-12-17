@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>KyronOS Guide</title>
+<style>
+/* Printed to docs/KyronOS_Guide.pdf by build-pdf.ps1. */
+@font-face { font-family: Inter; src: url(Inter.ttf); font-weight: 100 900; }
+@page { size: A4; margin: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: Inter, sans-serif; color: #18181a; font-size: 10.4pt; line-height: 1.5;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.page { width: 210mm; height: 297mm; padding: 17mm 17mm 16mm; position: relative; overflow: hidden;
+  page-break-after: always; }
+.page:last-child { page-break-after: auto; }
+.foot { position: absolute; left: 17mm; right: 17mm; bottom: 8mm; display: flex; justify-content: space-between;
+  font-size: 8pt; color: #8e8e93; }
+.kicker { font-size: 8.5pt; font-weight: 700; color: #0a70e0; letter-spacing: .09em; text-transform: uppercase; }
+h1 { font-size: 24pt; line-height: 1.15; letter-spacing: -.02em; margin: 1mm 0 4mm; }
+h2 { font-size: 13pt; margin: 6mm 0 2.5mm; letter-spacing: -.01em; }
+p { margin-bottom: 2.6mm; }
+.lead { font-size: 12pt; color: #3a3a3c; margin-bottom: 5mm; }
+table { width: 100%; border-collapse: collapse; font-size: 9.3pt; margin-bottom: 3mm; }
+th { text-align: left; font-size: 8pt; text-transform: uppercase; letter-spacing: .05em; color: #6e6e73;
+  padding: 1.6mm 2mm; border-bottom: 1.2pt solid #18181a; }
+td { padding: 1.5mm 2mm; border-bottom: .6pt solid #e2e2e6; vertical-align: top; }
+td:first-child { font-weight: 600; }
+code { font-family: Consolas, monospace; font-size: .93em; background: #f0f0f3; padding: 0 1mm; border-radius: 1mm; }
+pre { font-family: Consolas, monospace; font-size: 8.4pt; line-height: 1.42; background: #18181a; color: #f2f2f7;
+  border-radius: 3mm; padding: 4mm 5mm; margin-bottom: 3mm; white-space: pre-wrap; }
+pre .c { color: #8e8e93; }
+ol, ul { padding-left: 5mm; margin-bottom: 3mm; }
+li { margin-bottom: 1.2mm; }
+.screen { background: #18181a; border-radius: 3.2mm; padding: 1.6mm; }
+.screen img { width: 100%; display: block; border-radius: 1.8mm; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4.5mm 6mm; }
+.grid figcaption { font-size: 9pt; margin-top: 1.5mm; color: #3a3a3c; line-height: 1.35; }
+.grid figcaption b { display: block; color: #18181a; }
+.note { border-left: 2.4pt solid #ff9f0a; padding: 1mm 0 1mm 4mm; margin: 3mm 0; }
+.cover { background: #000; color: #fff; padding: 22mm 17mm; }
+.cover h1 { font-size: 50pt; margin: 3mm 0 3mm; letter-spacing: -.035em; }
+.cover .sub { font-size: 14pt; color: #aeaeb2; max-width: 140mm; }
+.cover .device { margin: 17mm 0 0; background: #2c2c2e; border-radius: 6mm; padding: 4.5mm; }
+.cover .device img { width: 100%; display: block; border-radius: 2mm; }
+.facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4mm; margin-top: 15mm; }
+.facts b { display: block; font-size: 24pt; letter-spacing: -.02em; }
+.facts span { font-size: 9pt; color: #8e8e93; }
+svg { display: block; width: 100%; height: auto; }
+svg text { font-family: Inter, sans-serif; fill: #18181a; }
+svg .q { fill: #6e6e73; font-size: 11px; }
+svg .b { font-weight: 700; }
+.fb { fill: #eaf3fe; stroke: #0a70e0; } .fg { fill: #e8f8ec; stroke: #248a3d; }
+.fo { fill: #fff4e3; stroke: #c97a00; } .fn { fill: #f2f2f5; stroke: #8e8e93; }
+.line { stroke: #6e6e73; stroke-width: 1.4; fill: none; }
+</style>
+</head>
+<body>
+
+<section class="page cover">
+  <div class="kicker">STM32H747I-DISCO &middot; 17 December 2026</div>
+  <h1>KyronOS</h1>
+  <div class="sub">What it is, what has been built, how to use it and how to make your own apps (Pods).</div>
+  <div class="device"><img src="img/home1.png" alt="KyronOS Home screen"></div>
+  <div class="facts">
+    <div><b>11</b><span>apps installed</span></div>
+    <div><b>16</b><span>places of 128 KB for apps</span></div>
+    <div><b>800&times;480</b><span>touch screen</span></div>
+    <div><b>0.4</b><span>KGate API version</span></div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="kicker">1 &middot; Overview</div>
+  <h1>A small operating system with sandboxed apps</h1>
+  <p class="lead">KyronOS runs on the STM32H747I-DISCO board. Apps, called Pods, live in external flash, show as icons on a swipeable Home screen and run one at a time in a sandbox.</p>
+  <svg viewBox="0 0 660 330" role="img" aria-label="Pods call KGate, the kernel calls the port, the port drives the hardware">
+    <rect class="fg" x="0" y="0" width="660" height="66" rx="10"/>
+    <text class="b" x="18" y="28" font-size="14">Pods: apps</text><text class="q" x="18" y="48">Calculator, games, Paint, Stopwatch, sensor apps. Unprivileged, own memory only.</text>
+    <path class="line" d="M330 66v30"/><path d="M325 90l5 9 5-9z" fill="#6e6e73"/><text class="q" x="344" y="86">KGate: the only way in (SVC call)</text>
+    <rect class="fb" x="0" y="100" width="660" height="86" rx="10"/>
+    <text class="b" x="18" y="128" font-size="14">Kernel and services: identical on every board</text>
+    <text class="q" x="18" y="149">Pod launcher and watchdog &middot; Home &middot; drawing &middot; KGate &middot; built on FreeRTOS</text>
+    <text class="q" x="18" y="168">No vendor headers and no registers.</text>
+    <path class="line" d="M330 186v30"/><path d="M325 210l5 9 5-9z" fill="#6e6e73"/><text class="q" x="344" y="206">driver interface (port.h)</text>
+    <rect class="fo" x="0" y="220" width="660" height="66" rx="10"/>
+    <text class="b" x="18" y="248" font-size="14">Port: everything specific to this board</text><text class="q" x="18" y="268">Display, touch, flash, SDRAM, sensors, memory protection, boot files.</text>
+    <rect class="fn" x="0" y="296" width="660" height="34" rx="8"/><text class="q" x="18" y="317">Hardware: Cortex-M7 at 400 MHz, 32 MB SDRAM, external QSPI flash, 800 x 480 display</text>
+  </svg>
+  <h2>Where the code is</h2>
+  <table>
+    <tr><th>Folder</th><th>Holds</th></tr>
+    <tr><td><code>kernel/ services/</code></td><td>Board-independent system</td></tr>
+    <tr><td><code>include/kyron/</code></td><td>KGate API, driver interface, Pod header</td></tr>
+    <tr><td><code>ports/stm32h747-disco/</code></td><td>Drivers, memory map, scripts to build, flash and install</td></tr>
+    <tr><td><code>sdk/ pods/</code></td><td>Pod library and the apps</td></tr>
+    <tr><td><code>tools/ tests/</code></td><td>Image packer, icon and font generators, PC tests</td></tr>
+  </table>
+  <div class="foot"><span>KyronOS Guide</span><span>2</span></div>
+</section>
+
+<section class="page">
+  <div class="kicker">2 &middot; Progress</div>
+  <h1>What has been built</h1>
+  <p class="lead">The board powers up straight into KyronOS. Its earlier firmware is still in flash but no longer runs.</p>
+  <table>
+    <tr><th>Step</th><th>Result</th></tr>
+    <tr><td>Project and Git</td><td>Layered project pushed to GitHub, with the specification in <code>docs/</code></td></tr>
+    <tr><td>Kernel</td><td>FreeRTOS, memory protection, watchdog, system calls</td></tr>
+    <tr><td>Display and touch</td><td>800 &times; 480, double buffered, graphics-accelerator copies</td></tr>
+    <tr><td>Pods</td><td>Separate firmware per app, run directly from external flash, RAM erased on exit</td></tr>
+    <tr><td>Apps</td><td>Calculator, four more games or tools, then stopwatch, board games and three sensor apps</td></tr>
+    <tr><td>Sensors</td><td>KGate 0.4: microphone, chip temperature and voltages, joystick and button</td></tr>
+    <tr><td>Look</td><td>Swipeable pages, Inter lettering, flat system-style colours</td></tr>
+    <tr><td>Smoothness</td><td>Home scrolling cut from about 60 ms a frame to mostly 15&ndash;25 ms</td></tr>
+    <tr><td>Power-up</td><td>Written to internal flash at <code>0x081C0000</code></td></tr>
+  </table>
+  <h2>Sandbox checks that were tried</h2>
+  <p>Test Pods that read system memory, loop for ever or overflow their stack were each stopped, with the reason shown on Home. After every kind of exit the Pod's RAM read back as zeros.</p>
+  <h2>Not built yet</h2>
+  <p><code>kyron.cfg</code>, pin manager, file system, Settings app, app import and signing, app permissions, WebAssembly apps, updates and the ESP32-S3 board.</p>
+  <div class="foot"><span>KyronOS Guide</span><span>3</span></div>
+</section>
+
+<section class="page">
+  <div class="kicker">3 &middot; Using it</div>
+  <h1>Power on, swipe, tap</h1>
+  <p class="lead">Plug in power and Home appears within a few seconds. No PC is needed.</p>
+  <div class="grid">
+    <figure><div class="screen"><img src="img/home1.png" alt="Home page 1"></div><figcaption><b>Home, page 1</b>Tap an icon to open the app.</figcaption></figure>
+    <figure><div class="screen"><img src="img/home2.png" alt="Home page 2"></div><figcaption><b>Home, page 2</b>Swipe sideways; the dots show the page.</figcaption></figure>
+  </div>
+  <ol style="margin-top:5mm">
+    <li><b>Leave an app:</b> tap <b>Home</b> at the top right. Everything it had in memory is erased.</li>
+    <li><b>If an app is stopped:</b> Home shows the reason above the page dots.</li>
+    <li><b>Serial log (optional):</b> USB cable, 115200 baud, <code>monitor.ps1</code>.</li>
+    <li><b>Touch from the PC (optional):</b> send <code>tap X Y</code>, <code>down X Y</code> or <code>up</code>.</li>
+  </ol>
+  <h2>The apps</h2>
+  <table>
+    <tr><th>App</th><th>Place</th><th>How to use it</th></tr>
+    <tr><td>Calculator</td><td>0</td><td>Four functions, percent, sign change, backspace</td></tr>
+    <tr><td>Brick Burst</td><td>1</td><td>Tap to launch, slide to move the paddle</td></tr>
+    <tr><td>Neon Trail</td><td>2</td><td>Tap to start, then tap the side to turn to</td></tr>
+    <tr><td>Paint</td><td>3</td><td>Draw with a finger; colours, sizes, Clear</td></tr>
+    <tr><td>Stopwatch</td><td>4</td><td>Start, Stop, Lap, Reset; last six laps</td></tr>
+    <tr><td>Tic Tac Toe</td><td>5</td><td>You play X against the board</td></tr>
+    <tr><td>Memory Match</td><td>6</td><td>Turn two cards at a time, find nine pairs</td></tr>
+    <tr><td>Star Dodge</td><td>7</td><td>Slide to steer, avoid rocks, catch stars</td></tr>
+    <tr><td>Sound Meter</td><td>8</td><td>Loudness, waveform, frequency bars</td></tr>
+    <tr><td>Chip Monitor</td><td>9</td><td>Processor temperature and voltages</td></tr>
+    <tr><td>Control Pad</td><td>10</td><td>Joystick and button, reaction test</td></tr>
+  </table>
+  <div class="foot"><span>KyronOS Guide</span><span>4</span></div>
+</section>
+
+<section class="page">
+  <div class="kicker">4 &middot; Gallery</div>
+  <h1>The apps on the board</h1>
+  <p>Screens captured from the board's display memory.</p>
+  <div class="grid" style="width:156mm;margin:0 auto">
+    <figure><div class="screen"><img src="img/calculator.png" alt=""></div><figcaption><b>Calculator</b></figcaption></figure>
+    <figure><div class="screen"><img src="img/bricks.png" alt=""></div><figcaption><b>Brick Burst</b></figcaption></figure>
+    <figure><div class="screen"><img src="img/trail.png" alt=""></div><figcaption><b>Neon Trail</b></figcaption></figure>
+    <figure><div class="screen"><img src="img/paint.png" alt=""></div><figcaption><b>Paint</b></figcaption></figure>
+    <figure><div class="screen"><img src="img/stopwatch.png" alt=""></div><figcaption><b>Stopwatch</b></figcaption></figure>
+    <figure><div class="screen"><img src="img/tictac.png" alt=""></div><figcaption><b>Tic Tac Toe</b></figcaption></figure>
+    <figure><div class="screen"><img src="img/memory.png" alt=""></div><figcaption><b>Memory Match</b></figcaption></figure>
+    <figure><div class="screen"><img src="img/stars.png" alt=""></div><figcaption><b>Star Dodge</b></figcaption></figure>
+  </div>
+  <div class="foot"><span>KyronOS Guide</span><span>5</span></div>
+</section>
+
+<section class="page">
+  <div class="kicker">5 &middot; Sensors</div>
+  <h1>Apps that read the board</h1>
+  <p class="lead">A sensor driver starts when a Pod first asks and is shut down when the Pod ends.</p>
+  <div class="grid">
+    <figure><div class="screen"><img src="img/sound.png" alt=""></div><figcaption><b>Sound Meter</b>Two MEMS microphones are fitted; one is used.</figcaption></figure>
+    <figure><div class="screen"><img src="img/chip.png" alt=""></div><figcaption><b>Chip Monitor</b>The temperature is the processor's, not the room's.</figcaption></figure>
+    <figure><div class="screen"><img src="img/controls.png" alt=""></div><figcaption><b>Control Pad</b>Joystick directions, OK and the wakeup button.</figcaption></figure>
+  </div>
+  <h2>Reading a sensor</h2>
+<pre>kg_chip_t chip;
+if (kg_sensor(KG_SENSOR_CHIP, &amp;chip) == 0) {
+    <span class="c">/* chip.temperature_mc, chip.supply_mv, chip.battery_mv */</span>
+}</pre>
+  <table>
+    <tr><th>Sensor</th><th>Structure</th><th>Contents</th></tr>
+    <tr><td><code>KG_SENSOR_SOUND</code></td><td><code>kg_sound_t</code></td><td>Rate and the latest 512 samples (16 kHz)</td></tr>
+    <tr><td><code>KG_SENSOR_CHIP</code></td><td><code>kg_chip_t</code></td><td>Temperature, supply, backup battery</td></tr>
+    <tr><td><code>KG_SENSOR_CONTROLS</code></td><td><code>kg_controls_t</code></td><td>One bit per direction, OK and button</td></tr>
+  </table>
+  <p class="note">The board has no motion, room temperature, humidity or pressure sensor. The microphone and the physical joystick still need checking by hand.</p>
+  <div class="foot"><span>KyronOS Guide</span><span>6</span></div>
+</section>
+
+<section class="page">
+  <div class="kicker">6 &middot; Pod structure</div>
+  <h1>What goes in flash, RAM, stack and heap</h1>
+  <p class="lead">Code, constants and the icon stay in external flash. Only the stack, variables and heap use RAM. The linker script <code>sdk/pod.ld</code> places each one for you.</p>
+  <svg viewBox="0 0 660 440" role="img" aria-label="Pod flash image on the left, Pod RAM on the right">
+    <text class="b" x="0" y="16" font-size="13">External flash: one 128 KB place</text><text class="q" x="0" y="33">0x97000000 + place &#215; 0x20000 &middot; read, execute</text>
+    <text class="b" x="360" y="16" font-size="13">Pod RAM in SDRAM: up to 4 MB</text><text class="q" x="360" y="33">from 0xD0400000 &middot; read, write, no execute</text>
+    <rect class="fb" x="0" y="46" width="290" height="46" rx="8"/><text class="b" x="14" y="66">Header, 80 bytes</text><text class="q" x="14" y="82">name, sizes, entry point, CRC</text>
+    <rect class="fb" x="0" y="98" width="290" height="46" rx="8"/><text class="b" x="14" y="118">Icon, 18 KB</text><text class="q" x="14" y="134">96 &#215; 96 pixels, shown on Home</text>
+    <rect class="fb" x="0" y="150" width="290" height="78" rx="8"/><text class="b" x="14" y="172">Code (.text)</text><text class="q" x="14" y="190">runs straight from flash</text>
+    <rect class="fb" x="0" y="234" width="290" height="66" rx="8"/><text class="b" x="14" y="256">Constants (.rodata)</text><text class="q" x="14" y="274">strings, tables, font</text>
+    <rect class="fg" x="0" y="306" width="290" height="46" rx="8"/><text class="b" x="14" y="326">Start values of .data</text><text class="q" x="14" y="342">copied to RAM at each start</text>
+    <rect class="fo" x="360" y="46" width="300" height="56" rx="8"/><text class="b" x="374" y="68">Stack, 16 KB by default</text><text class="q" x="374" y="86">lowest, so an overflow faults at once</text>
+    <rect class="fg" x="360" y="108" width="300" height="46" rx="8"/><text class="b" x="374" y="128">Variables with values (.data)</text><text class="q" x="374" y="144">a few hundred bytes</text>
+    <rect class="fg" x="360" y="160" width="300" height="140" rx="8"/><text class="b" x="374" y="182">Zeroed variables (.bss)</text><text class="q" x="374" y="200">the 800 &#215; 432 screen frame is 675 KB of it</text>
+    <rect class="fg" x="360" y="306" width="300" height="46" rx="8"/><text class="b" x="374" y="326">Heap, 16 KB by default</text><text class="q" x="374" y="342">used by malloc</text>
+    <path class="line" d="M290 330h35V131h30"/><path d="M349 126l9 5-9 5z" fill="#6e6e73"/>
+    <text class="q" x="0" y="384">Lowest address at the top of each column. A real example, Calculator:</text>
+    <rect class="fn" x="0" y="394" width="660" height="40" rx="8"/><text x="14" y="419" font-size="11.5">Flash image 93 KB of 128 KB &middot; stack 16 KB &middot; .data 488 B &middot; .bss 675 KB &middot; heap 16 KB</text>
+  </svg>
+  <table style="margin-top:5mm">
+    <tr><th>To put something in</th><th>Write it like this</th><th>Uses</th></tr>
+    <tr><td>Flash</td><td><code>const uint8_t table[] = {...};</code></td><td>Flash only</td></tr>
+    <tr><td>Flash and RAM</td><td><code>int level = 3;</code> (global or static)</td><td>Start value in flash, variable in RAM</td></tr>
+    <tr><td>Zeroed RAM</td><td><code>static uint16_t buffer[4096];</code></td><td>RAM only</td></tr>
+    <tr><td>Stack</td><td>a local variable inside a function</td><td>Freed when the function returns</td></tr>
+    <tr><td>Heap</td><td><code>malloc(size)</code>, <code>free(pointer)</code></td><td>Until freed or the Pod ends</td></tr>
+  </table>
+  <div class="foot"><span>KyronOS Guide</span><span>7</span></div>
+</section>
+
+<section class="page">
+  <div class="kicker">7 &middot; Make a Pod</div>
+  <h1>Your own app in six steps</h1>
+  <p>You need the Arm GNU Toolchain, CMake, Ninja, Python 3 with Pillow, and STM32CubeProgrammer.</p>
+  <ol>
+    <li>Create <code>pods/counter/src/</code> and copy <code>CMakePresets.json</code> from another Pod.</li>
+    <li>Add a 96 &times; 96 <code>icon.png</code>.</li>
+    <li>Add <code>CMakeLists.txt</code> with a free place from 0 to 15:</li>
+  </ol>
+<pre>cmake_minimum_required(VERSION 3.22)
+project(counter_pod C)
+set(CMAKE_C_STANDARD 11)
+
+include(${CMAKE_CURRENT_SOURCE_DIR}/../../sdk/pod.cmake)
+kyron_add_pod(counter NAME "Counter" PLACE 11 ICON icon.png SOURCES src/main.c)
+target_link_libraries(counter PRIVATE m)</pre>
+  <ol start="4"><li>Write <code>src/main.c</code>. The app starts at <code>pod_main</code>:</li></ol>
+<pre>#include &lt;stdio.h&gt;
+#include "pg.h"
+
+int pod_main(void)
+{
+    int count = 0;
+    char text[16];
+
+    for (;;) {
+        pg_touch_t t = pg_frame(30);   <span class="c">/* wait for the next frame */</span>
+        if (t.pressed) {
+            count++;
+        }
+        pg_background(PG_BLACK, PG_BLACK);
+        snprintf(text, sizeof text, "%d", count);
+        pg_text_centred(PG_W / 2, 150, 90, PG_WHITE, text);
+        pg_text_centred(PG_W / 2, 300, 22, PG_GREY, "Tap anywhere");
+        pg_show();                     <span class="c">/* send the frame to the screen */</span>
+    }
+}</pre>
+  <ol start="5">
+    <li>Build and install from the project folder (the board stops while this runs):<br><code>.\ports\stm32h747-disco\install-pod.ps1 -Pods counter</code></li>
+    <li>Press reset. The new icon appears on Home.</li>
+  </ol>
+  <p>For bigger stacks or heaps add <code>STACK 32768 HEAP 65536</code> before <code>SOURCES</code>.</p>
+  <div class="foot"><span>KyronOS Guide</span><span>8</span></div>
+</section>
+
+<section class="page">
+  <div class="kicker">8 &middot; Reference</div>
+  <h1>Drawing and system calls</h1>
+  <p>A Pod draws into its own 800 &times; 432 frame, the area below the title bar, then sends it with <code>pg_show</code>.</p>
+  <table>
+    <tr><th>Drawing call</th><th>What it does</th></tr>
+    <tr><td><code>pg_background(top, bottom)</code></td><td>Fills the frame</td></tr>
+    <tr><td><code>pg_rect(x, y, w, h, color)</code></td><td>Rectangle</td></tr>
+    <tr><td><code>pg_round(x, y, w, h, radius, top, bottom, alpha)</code></td><td>Rounded rectangle</td></tr>
+    <tr><td><code>pg_circle(cx, cy, radius, color, alpha)</code></td><td>Smooth circle</td></tr>
+    <tr><td><code>pg_line(x0, y0, x1, y1, width, color)</code></td><td>Line with round ends</td></tr>
+    <tr><td><code>pg_text(x, y, size, color, text)</code></td><td>Text; size is the capital height</td></tr>
+    <tr><td><code>pg_text_centred, pg_text_width</code></td><td>Centred text, width of text</td></tr>
+    <tr><td><code>pg_show(), pg_show_rect(x, y, w, h)</code></td><td>Sends all or part of the frame</td></tr>
+    <tr><td><code>pg_frame(ms)</code></td><td>Waits for the next frame, returns the touch</td></tr>
+    <tr><td><code>pg_random(limit)</code></td><td>Number from 0 to limit &minus; 1</td></tr>
+  </table>
+  <p>Colours: <code>PG_BLACK PG_CARD PG_RAISED PG_GREY PG_WHITE PG_BLUE PG_GREEN PG_ORANGE PG_RED PG_YELLOW</code> or <code>PG_RGB(r, g, b)</code>.</p>
+  <table>
+    <tr><th>KGate call (0.4)</th><th>What it does</th></tr>
+    <tr><td><code>kg_version, kg_time_ms, kg_sleep_ms</code></td><td>Version, time since start, sleep</td></tr>
+    <tr><td><code>kg_log(text, length)</code></td><td>Writes to the serial log</td></tr>
+    <tr><td><code>kg_exit(code)</code></td><td>Ends the Pod</td></tr>
+    <tr><td><code>kg_screen_size, kg_fill_rect, kg_draw_text, kg_blit</code></td><td>Direct drawing</td></tr>
+    <tr><td><code>kg_touch()</code></td><td>Touch state</td></tr>
+    <tr><td><code>kg_sensor(id, out)</code></td><td>Reads a sensor</td></tr>
+  </table>
+  <p class="note">A Pod that makes no call for 5 seconds is stopped. It can only touch its own memory, and nothing it holds survives after it closes.</p>
+  <div class="foot"><span>KyronOS Guide</span><span>9</span></div>
+</section>
+
+<section class="page">
+  <div class="kicker">9 &middot; Flashing and recovery</div>
+  <h1>Build, try, flash, undo</h1>
+  <p>Run these from <code>ports/stm32h747-disco</code>.</p>
+  <table>
+    <tr><th>Task</th><th>Command</th></tr>
+    <tr><td>Build the system</td><td><code>cmake --preset debug</code> then <code>cmake --build --preset debug</code></td></tr>
+    <tr><td>Try it without writing flash</td><td><code>.\run-ram.ps1</code></td></tr>
+    <tr><td>Make it start at power-up</td><td><code>.\flash.ps1</code></td></tr>
+    <tr><td>Install apps</td><td><code>.\install-pod.ps1 -Pods name1,name2</code></td></tr>
+    <tr><td>Watch the log</td><td><code>.\monitor.ps1</code></td></tr>
+    <tr><td>Go back to the old firmware</td><td><code>.\flash.ps1 -Undo</code></td></tr>
+  </table>
+  <p><code>flash.ps1</code> writes only the last 256 KB of internal flash, points the main core there and leaves the second core off. The whole internal flash, boot settings and external flash were saved beforehand in <code>KyronOS-board-backup</code>, next to the project folder.</p>
+  <h2>Memory map</h2>
+  <table>
+    <tr><th>Address</th><th>Used for</th></tr>
+    <tr><td><code>0x081C0000</code></td><td>KyronOS in internal flash (copied to RAM at power-up)</td></tr>
+    <tr><td><code>0x24000000</code></td><td>System code, running (512 KB AXI SRAM; about 88 KB used)</td></tr>
+    <tr><td><code>0x20000000</code></td><td>System data and stacks (128 KB DTCM)</td></tr>
+    <tr><td><code>0xD0000000</code></td><td>Two screen buffers in SDRAM</td></tr>
+    <tr><td><code>0xD0400000</code></td><td>RAM of the running Pod</td></tr>
+    <tr><td><code>0x97000000</code></td><td>16 Pod places in external flash</td></tr>
+  </table>
+  <h2>If something goes wrong</h2>
+  <table>
+    <tr><th>Symptom or limit</th><th>What to do</th></tr>
+    <tr><td>Screen blank after power-up</td><td>Press reset; if still blank, use <code>run-ram.ps1</code> and read the log</td></tr>
+    <tr><td>New app missing from Home</td><td>Check its place is 0&ndash;15 and unused, then reinstall</td></tr>
+    <tr><td>Image too big</td><td>A Pod must fit in 128 KB with its icon and font</td></tr>
+    <tr><td>&ldquo;Was stopped&rdquo; on Home</td><td>The log shows the fault and address</td></tr>
+  </table>
+  <p class="note">There are no app permissions or signatures yet, so any installed app can use the microphone.</p>
+  <div class="foot"><span>KyronOS Guide</span><span>10</span></div>
+</section>
+
+</body>
+</html>
