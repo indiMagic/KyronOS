@@ -3,6 +3,7 @@
  *     tests/test_manage.c services/manage/manage.c services/storage/fat.c kernel/pod_image.c
  *     services/graphics/graphics.c services/graphics/font/inter.c -o test && ./test */
 #include <assert.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -29,11 +30,18 @@ static int written = -1, erased = -1;
 uint16_t *port_display_buffer(uint16_t *w, uint16_t *h) { *w = 800; *h = 480; return memory; }
 void port_display_present(void) {}
 void port_display_present_rows(uint16_t y, uint16_t rows) { (void)y; (void)rows; }
-void port_log(const char *line) { (void)line; }
+static char room_line[96]; /* the last report of free space */
+void port_log(const char *line)
+{
+    if (strstr(line, "free for apps") != NULL) {
+        snprintf(room_line, sizeof room_line, "%s", line);
+    }
+}
 uint32_t port_pod_store_count(void) { return PLACES; }
-uint8_t *port_pod_store(uint32_t i, uint32_t *size) { *size = PLACE; return store[i]; }
+uint8_t *port_pod_store(uint32_t i, uint32_t *size) { *size = (PLACES - i) * PLACE; return store[i]; }
 void port_pod_memory(uint8_t **base, uint32_t *size) { *base = (uint8_t *)0x24040000; *size = 0x40000; }
 void port_pod_frame(uint8_t **base, uint32_t *size) { *base = stage; *size = sizeof stage; }
+void port_staging(uint8_t **base, uint32_t *size) { *base = stage; *size = sizeof stage; }
 uint16_t port_pod_arch(void) { return KPOD_ARCH_ARMV7EM; }
 bool port_pod_store_erase(uint32_t i) { erased = (int)i; memset(store[i], 0xFF, PLACE); return true; }
 bool port_pod_store_write(uint32_t i, const uint8_t *image, uint32_t size)
@@ -158,6 +166,8 @@ int main(void)
     /* Uninstall through the screen: Uninstall, first app, Remove. */
     make_pod(store[2], 2, "Old app");
     manage_open();
+    /* Four blocks of 32 KB, one taken: the other three are free, two of them together. */
+    assert(strcmp(room_line, "Menu: 96 KB free for apps, largest that fits 64 KB") == 0);
     manage_draw();
     assert(manage_tap(400, 130));
     assert(manage_tap(400, 70));
@@ -182,6 +192,24 @@ int main(void)
     assert(written == -1);
     assert(manage_tap(550, 430)); /* Install */
     assert(written == 1 && memcmp(store[1], cluster_at(3), IMAGE) == 0);
+    manage_tap(400, 430);
+
+    /* Linked for a place another app holds: it is moved to a free one. */
+    make_pod(cluster_at(3), 1, "Other");
+    const uint32_t offsets[1] = {offsetof(kpod_header_t, entry)};
+    const uint32_t head[3] = {KPOD_RELOC_MAGIC, 1, crc((const uint8_t *)offsets, sizeof offsets)};
+    memcpy(cluster_at(3) + IMAGE, head, sizeof head);
+    memcpy(cluster_at(3) + IMAGE + sizeof head, offsets, sizeof offsets);
+    put32(cluster_at(2) + 32 + 28, IMAGE + 16);
+    assert(manage_tap(400, 70));  /* Install */
+    assert(manage_tap(400, 70));  /* SD card */
+    assert(manage_tap(400, 70));  /* apps */
+    assert(manage_tap(400, 70));  /* Game.kpod */
+    assert(manage_tap(550, 430)); /* Install */
+    kpod_header_t moved;
+    memcpy(&moved, store[0], sizeof moved);
+    assert(written == 0 && moved.flash_addr == (uint32_t)(uintptr_t)store[0]);
+    assert(moved.entry == ((moved.flash_addr + 100) | 1U));
     manage_tap(400, 430);
     assert(!manage_tap(40, 20)); /* the message led to the menu; Close */
     puts("manage: all tests passed");

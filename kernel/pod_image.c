@@ -7,15 +7,65 @@
 
 #define MIN_STACK 1024U
 
+/* Four bits at a time: images can be many megabytes. */
 static uint32_t crc32_update(uint32_t crc, const uint8_t *data, uint32_t len)
 {
+    static const uint32_t table[16] = {
+        0x00000000, 0x1DB71064, 0x3B6E20C8, 0x26D930AC, 0x76DC4190, 0x6B6B51F4, 0x4DB26158,
+        0x5005713C, 0xEDB88320, 0xF00F9344, 0xD6D6A3E8, 0xCB61B38C, 0x9B64C2B0, 0x86D3D2D4,
+        0xA00AE278, 0xBDBDF21C};
+
     while (len--) {
         crc ^= *data++;
-        for (int bit = 0; bit < 8; bit++) {
-            crc = (crc >> 1) ^ (0xEDB88320U & (0U - (crc & 1U)));
-        }
+        crc = (crc >> 4) ^ table[crc & 15U];
+        crc = (crc >> 4) ^ table[crc & 15U];
     }
     return crc;
+}
+
+/* CRC of an image with its checksum field read as zero. */
+static uint32_t image_crc(const uint8_t *image, uint32_t size)
+{
+    static const uint8_t zero[4];
+    const uint32_t at = offsetof(kpod_header_t, crc32);
+    uint32_t crc = crc32_update(0xFFFFFFFFU, image, at);
+    crc = crc32_update(crc, zero, sizeof zero);
+    return crc32_update(crc, image + at + 4, size - at - 4) ^ 0xFFFFFFFFU;
+}
+
+const char *kpod_relocate(uint8_t *file, uint32_t file_size, uint32_t new_addr)
+{
+    kpod_header_t h;
+    uint32_t head[3];
+
+    memcpy(&h, file, sizeof h);
+    if (h.image_size < sizeof h || file_size < h.image_size ||
+        file_size - h.image_size < sizeof head) {
+        return "built for one place only";
+    }
+    const uint8_t *table = file + h.image_size;
+    const uint32_t room = file_size - h.image_size - sizeof head;
+    memcpy(head, table, sizeof head);
+    table += sizeof head;
+    if (head[0] != KPOD_RELOC_MAGIC || head[1] > room / 4U ||
+        (crc32_update(0xFFFFFFFFU, table, head[1] * 4U) ^ 0xFFFFFFFFU) != head[2]) {
+        return "damaged address table";
+    }
+    const uint32_t delta = new_addr - h.flash_addr;
+    for (uint32_t i = 0; i < head[1]; i++) {
+        uint32_t at, word;
+        memcpy(&at, table + i * 4U, 4);
+        if (at > h.image_size - 4U) {
+            return "damaged address table";
+        }
+        memcpy(&word, file + at, 4);
+        word += delta;
+        memcpy(file + at, &word, 4);
+    }
+    memcpy(file + offsetof(kpod_header_t, flash_addr), &new_addr, 4);
+    const uint32_t crc = image_crc(file, h.image_size);
+    memcpy(file + offsetof(kpod_header_t, crc32), &crc, 4);
+    return NULL;
 }
 
 bool kpod_range_ok(uint32_t ptr, uint32_t len, uint32_t base, uint32_t size)
@@ -43,6 +93,11 @@ const char *kpod_check(const uint8_t *image, const kpod_limits_t *limits)
     if (h.image_size < sizeof h || h.image_size > limits->flash_size) {
         return "does not fit its flash place";
     }
+    if (limits->block != 0 &&
+        ((limits->offset & (kpod_region(h.image_size, limits->block) - 1U)) != 0 ||
+         kpod_span(h.image_size, limits->block) > limits->flash_size)) {
+        return "badly placed for its size";
+    }
     if (h.ram_addr != limits->ram_addr || h.ram_size > limits->ram_size) {
         return "does not fit the Pod RAM";
     }
@@ -62,10 +117,5 @@ const char *kpod_check(const uint8_t *image, const kpod_limits_t *limits)
         return "bad name";
     }
 
-    static const uint8_t zero[4];
-    const uint32_t at = offsetof(kpod_header_t, crc32);
-    uint32_t crc = crc32_update(0xFFFFFFFFU, image, at);
-    crc = crc32_update(crc, zero, sizeof zero);
-    crc = crc32_update(crc, image + at + 4, h.image_size - at - 4);
-    return (crc ^ 0xFFFFFFFFU) == h.crc32 ? NULL : "checksum mismatch";
+    return image_crc(image, h.image_size) == h.crc32 ? NULL : "checksum mismatch";
 }

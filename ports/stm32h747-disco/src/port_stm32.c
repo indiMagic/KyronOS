@@ -47,6 +47,12 @@ void port_pod_frame(uint8_t **base, uint32_t *size)
     *size = POD_FRAME_SIZE;
 }
 
+void port_staging(uint8_t **base, uint32_t *size)
+{
+    *base = (uint8_t *)STAGING_ADDR;
+    *size = STAGING_SIZE;
+}
+
 uint16_t port_pod_arch(void)
 {
     return KPOD_ARCH_ARMV7EM;
@@ -59,7 +65,7 @@ uint32_t port_pod_store_count(void)
 
 uint8_t *port_pod_store(uint32_t index, uint32_t *size)
 {
-    *size = POD_PLACE_SIZE;
+    *size = (POD_PLACE_COUNT - index % POD_PLACE_COUNT) * POD_PLACE_SIZE;
     return (uint8_t *)(POD_STORE_ADDR + (index % POD_PLACE_COUNT) * POD_PLACE_SIZE);
 }
 
@@ -81,7 +87,7 @@ void port_on_task_switch(const void *task)
 }
 
 static void region(uint32_t number, uint32_t base, uint8_t size, uint8_t access, bool execute,
-                   bool cacheable)
+                   bool cacheable, uint8_t disabled_eighths)
 {
     MPU_Region_InitTypeDef r = {0};
 
@@ -89,6 +95,7 @@ static void region(uint32_t number, uint32_t base, uint8_t size, uint8_t access,
     r.Number = (uint8_t)number;
     r.BaseAddress = base;
     r.Size = size;
+    r.SubRegionDisable = disabled_eighths;
     r.AccessPermission = access;
     r.DisableExec = execute ? MPU_INSTRUCTION_ACCESS_ENABLE : MPU_INSTRUCTION_ACCESS_DISABLE;
     r.TypeExtField = cacheable ? MPU_TEX_LEVEL0 : MPU_TEX_LEVEL1;
@@ -125,13 +132,21 @@ uint32_t port_pod_protect(const void *code, uint32_t bytes, uint32_t wanted_ram)
     } else {
         code_addr = (uint32_t)code;
         code_size = bytes;
-        region(MPU_REGION_NUMBER3, code_addr, MPU_REGION_SIZE_128KB, MPU_REGION_PRIV_RO_URO,
-               true, true);
+        /* A power-of-two region, with the eighths past the Pod's own flash switched off. */
+        const uint32_t whole = kpod_region(bytes, POD_PLACE_SIZE);
+        const uint32_t used =
+            (kpod_span(bytes, POD_PLACE_SIZE) + whole / 8U - 1U) / (whole / 8U);
+        uint8_t encoded = MPU_REGION_SIZE_128KB;
+        for (uint32_t s = POD_PLACE_SIZE; s < whole; s *= 2U) {
+            encoded++;
+        }
+        region(MPU_REGION_NUMBER3, code_addr, encoded, MPU_REGION_PRIV_RO_URO, true, true,
+               (uint8_t)(0xFFU << used));
         /* Write-through cached, so the display hardware sees what was written. */
         region(MPU_REGION_NUMBER4, POD_RAM_ADDR, region_size(wanted_ram, &ram_size),
-               MPU_REGION_FULL_ACCESS, false, true);
+               MPU_REGION_FULL_ACCESS, false, true, 0U);
         region(MPU_REGION_NUMBER6, POD_FRAME_ADDR, MPU_REGION_SIZE_1MB, MPU_REGION_FULL_ACCESS,
-               false, true);
+               false, true, 0U);
     }
     HAL_MPU_Enable(MPU_PRIVILEGED_DEFAULT);
     SCB_CleanInvalidateDCache(); /* no line of one Pod is left for the next */
@@ -144,7 +159,7 @@ void port_flash_window(bool open)
     HAL_MPU_Disable();
     if (open) {
         region(MPU_REGION_NUMBER2, QSPI_ADDR, MPU_REGION_SIZE_128MB, MPU_REGION_PRIV_RO, false,
-               true);
+               true, 0U);
     } else {
         HAL_MPU_DisableRegion(MPU_REGION_NUMBER2); /* region 1 then forbids every access */
     }
@@ -158,12 +173,12 @@ void port_sandbox_init(void)
 {
     HAL_MPU_Disable();
     /* Write-through, so the display and Chrom-ART always see what was drawn (GFX-06). */
-    region(MPU_REGION_NUMBER0, SDRAM_ADDR, MPU_REGION_SIZE_32MB, MPU_REGION_PRIV_RW, false, true);
+    region(MPU_REGION_NUMBER0, SDRAM_ADDR, MPU_REGION_SIZE_32MB, MPU_REGION_PRIV_RW, false, true, 0U);
     /* Keep speculative reads off the QSPI window, then open the 128 MB that exist. */
-    region(MPU_REGION_NUMBER1, QSPI_ADDR, MPU_REGION_SIZE_256MB, MPU_REGION_NO_ACCESS, false, false);
-    region(MPU_REGION_NUMBER2, QSPI_ADDR, MPU_REGION_SIZE_128MB, MPU_REGION_PRIV_RO, false, true);
+    region(MPU_REGION_NUMBER1, QSPI_ADDR, MPU_REGION_SIZE_256MB, MPU_REGION_NO_ACCESS, false, false, 0U);
+    region(MPU_REGION_NUMBER2, QSPI_ADDR, MPU_REGION_SIZE_128MB, MPU_REGION_PRIV_RO, false, true, 0U);
     region(MPU_REGION_NUMBER5, SENSOR_RAM_ADDR, MPU_REGION_SIZE_32KB, MPU_REGION_PRIV_RW, false,
-           false); /* DMA writes here */
+           false, 0U); /* DMA writes here */
     HAL_MPU_Enable(MPU_PRIVILEGED_DEFAULT);
     SCB_EnableICache();
     SCB_EnableDCache();

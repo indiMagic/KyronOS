@@ -45,8 +45,9 @@ variables and heap use RAM, and that RAM is erased when the Pod ends for any rea
 | 9 | `chip` (Chip Monitor) | Processor temperature, supply and backup battery voltage |
 | 10 | `controls` (Control Pad) | Joystick and button, with a reaction test |
 
-There are 16 places of 128 KB. `hello`, `badread`, `spin` and `overflow` are test Pods in places
-12 to 15 and are not installed by default.
+Pods share 15.75 MB of flash in 128 KB blocks; one Pod can be up to 14 MB, and the Menu moves it
+to wherever there is room. The Menu also shows the free room. `hello`, `badread`, `spin` and
+`overflow` are test Pods and are not installed by default.
 
 Pods read sensors with `kg_sensor` (KGate 0.4). A sensor driver starts when a Pod first asks and is
 shut down when the Pod ends. There are no permissions yet, so any Pod can use the microphone.

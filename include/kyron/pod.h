@@ -36,4 +36,27 @@ typedef struct {
 
 _Static_assert(sizeof(kpod_header_t) == 80, "kpod header layout changed");
 
+/* A .kpod file may carry, after its image_size bytes, the offsets of every address word, so
+ * it can be moved to where there is room: magic, count, CRC-32 of the offsets, offsets. */
+#define KPOD_RELOC_MAGIC 0x4F4C4552U /* "RELO" */
+
+/* The power-of-two memory protection region that covers an image; at least one block. */
+static inline uint32_t kpod_region(uint32_t image_size, uint32_t block)
+{
+    uint32_t region = block;
+    while (region < image_size && region < 0x80000000U) {
+        region *= 2U;
+    }
+    return region;
+}
+
+/* The flash kept for an image: whole blocks, and whole eighths of its region, which is what
+ * the memory protection can fence exactly. It starts on a multiple of the region. */
+static inline uint32_t kpod_span(uint32_t image_size, uint32_t block)
+{
+    const uint32_t eighth = kpod_region(image_size, block) / 8U;
+    const uint32_t step = eighth > block ? eighth : block;
+    return (image_size + step - 1U) / step * step;
+}
+
 #endif

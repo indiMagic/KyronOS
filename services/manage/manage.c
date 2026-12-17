@@ -1,5 +1,5 @@
-/* A file is loaded into memory and checked completely before the flash is touched. A Pod is
- * linked for one place, so that is where it is installed. */
+/* A file is loaded into memory and checked completely before the flash is touched. A Pod takes
+ * as many flash blocks as it needs and is moved (relocated) to where there is room. */
 #include "manage.h"
 
 #include <stdio.h>
@@ -18,8 +18,10 @@
 #define BUTTON_Y 410
 #define BUTTON_H 56
 #define DEPTH 8
+#define NONE 0xFFFFFFFFU
+#define MAX_BLOCKS 256U /* flash blocks of the Pod area */
 #define MAX_ITEMS 500U /* items of one folder that are looked at */
-#define MAX_PLACES 32U
+#define MAX_PLACES 64U /* Pods listed for removal */
 
 #define PAPER GFX_RGB(236, 236, 240)
 #define CARD  GFX_RGB(255, 255, 255)
@@ -37,7 +39,10 @@ static int list_page;
 static bool more; /* the list has another page */
 
 static uint32_t places[MAX_PLACES], place_count;
-static uint32_t chosen; /* place to erase or write */
+static bool free_block[MAX_BLOCKS];       /* blank and not kept by any Pod */
+static uint32_t free_bytes, largest_free; /* room left, and the largest app that fits */
+static uint32_t chosen; /* first block to erase or write */
+static uint32_t previous; /* block of an older copy to remove after installing, or NONE */
 
 static fat_t fat;
 static uint32_t media;
@@ -70,16 +75,137 @@ static bool pod_name(uint32_t index, char *name)
     return true;
 }
 
+static uint32_t block_size(void)
+{
+    uint32_t block = 0;
+    (void)port_pod_store(port_pod_store_count() - 1U, &block);
+    return block;
+}
+
+/* Blocks kept for the Pod starting at "index", or 0 if none starts there. */
+static uint32_t pod_blocks(uint32_t index)
+{
+    uint32_t room;
+    const uint8_t *image = port_pod_store(index, &room);
+    kpod_header_t h;
+
+    memcpy(&h, image, sizeof h);
+    if (h.magic != KPOD_MAGIC) {
+        return 0;
+    }
+    if (h.flash_addr != (uint32_t)(uintptr_t)image || h.image_size < sizeof h ||
+        h.image_size > room) {
+        return 1; /* damaged: it can still be removed */
+    }
+    return kpod_span(h.image_size, block_size()) / block_size();
+}
+
 static void find_pods(void)
+{
+    place_count = 0;
+    for (uint32_t i = 0; i < port_pod_store_count() && place_count < MAX_PLACES;) {
+        const uint32_t blocks = pod_blocks(i);
+        if (blocks != 0) {
+            places[place_count++] = i;
+        }
+        i += blocks != 0 ? blocks : 1U;
+    }
+}
+
+/* ---- Free space ---- */
+
+static bool blank(uint32_t index)
+{
+    uint32_t room;
+    const uint32_t *word = (const uint32_t *)(const void *)port_pod_store(index, &room);
+
+    for (uint32_t i = 0; i < block_size() / 4U; i++) {
+        if (word[i] != 0xFFFFFFFFU) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/* True if an image of this size may start at block "index": aligned, and on free blocks or
+ * those of the Pod at "own", which it replaces. Needs find_room() first. */
+static bool fits(uint32_t index, uint32_t size, uint32_t own)
+{
+    const uint32_t block = block_size(), count = port_pod_store_count();
+    const uint32_t blocks = kpod_span(size, block) / block;
+    const uint32_t own_blocks = own != NONE ? pod_blocks(own) : 0U;
+
+    if (size > count * block || index % (kpod_region(size, block) / block) != 0 ||
+        index + blocks > count) {
+        return false;
+    }
+    for (uint32_t i = index; i < index + blocks; i++) {
+        const bool mine = own != NONE && i >= own && i < own + own_blocks;
+        if (!mine && !free_block[i]) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/* Maps the free blocks and works out how much room there is for more apps. */
+static void find_room(void)
+{
+    const uint32_t block = block_size();
+    const uint32_t count = port_pod_store_count() < MAX_BLOCKS ? port_pod_store_count() : MAX_BLOCKS;
+    uint32_t free_count = 0;
+
+    for (uint32_t i = 0; i < count;) {
+        const uint32_t n = pod_blocks(i);
+        if (n == 0) {
+            free_block[i] = blank(i);
+            free_count += free_block[i] ? 1U : 0U;
+            i++;
+            continue;
+        }
+        for (uint32_t end = i + n; i < end && i < count; i++) {
+            free_block[i] = false;
+        }
+    }
+    free_bytes = free_count * block;
+    largest_free = 0;
+    for (uint32_t blocks = free_count; blocks > 0 && largest_free == 0; blocks--) {
+        for (uint32_t i = 0; i + blocks <= count && largest_free == 0; i++) {
+            if (fits(i, blocks * block, NONE)) {
+                largest_free = blocks * block;
+            }
+        }
+    }
+    char line[96];
+    snprintf(line, sizeof line, "Menu: %lu KB free for apps, largest that fits %lu KB",
+             (unsigned long)(free_bytes / 1024U), (unsigned long)(largest_free / 1024U));
+    port_log(line);
+}
+
+/* "9.5 MB" or "640 KB". */
+static void size_text(char *out, size_t room, uint32_t bytes)
+{
+    const uint32_t mb = 1024U * 1024U;
+    if (bytes >= mb) {
+        const uint32_t tenths = (uint32_t)((uint64_t)bytes * 10U / mb);
+        snprintf(out, room, "%lu.%lu MB", (unsigned long)(tenths / 10U), (unsigned long)(tenths % 10U));
+    } else {
+        snprintf(out, room, "%lu KB", (unsigned long)(bytes / 1024U));
+    }
+}
+
+/* The block of the installed Pod with this name, or NONE. */
+static uint32_t installed_as(const char *wanted)
 {
     char name[KPOD_NAME_LEN];
 
-    place_count = 0;
-    for (uint32_t i = 0; i < port_pod_store_count() && place_count < MAX_PLACES; i++) {
-        if (pod_name(i, name)) {
-            places[place_count++] = i;
+    find_pods();
+    for (uint32_t i = 0; i < place_count; i++) {
+        if (pod_name(places[i], name) && strcmp(name, wanted) == 0) {
+            return places[i];
         }
     }
+    return NONE;
 }
 
 /* ---- Files ---- */
@@ -127,6 +253,8 @@ static void list_folder(void)
     }
 }
 
+static void draw(void);
+
 /* ---- Actions ---- */
 
 static void show(screen_t next)
@@ -135,6 +263,9 @@ static void show(screen_t next)
     list_page = 0;
     more = false;
     dirty = true;
+    if (next == MENU) {
+        find_room();
+    }
 }
 
 static void message(const char *first, const char *second, screen_t then)
@@ -163,39 +294,69 @@ static void open_source(uint32_t index)
     list_folder();
 }
 
-/* Loads the file into the frame area and checks it; nothing is written yet. */
+/* Loads the file, checks it, finds room and moves it there; nothing is written yet. */
 static void open_file(const fat_entry_t *file)
 {
     uint8_t *stage, *ram;
     uint32_t stage_size, ram_size, room = 0;
     kpod_header_t h;
-    char old[KPOD_NAME_LEN];
 
-    port_pod_frame(&stage, &stage_size);
+    message("Reading...", file->name, BROWSE);
+    draw();
+    port_staging(&stage, &stage_size);
     if (file->size < sizeof h || !fat_load(&fat, file, stage, stage_size)) {
         message(file->name, "The file cannot be read", BROWSE);
         return;
     }
     memcpy(&h, stage, sizeof h);
-
-    uint32_t index = 0;
-    const uint8_t *place = NULL;
-    for (; index < port_pod_store_count(); index++) {
-        place = port_pod_store(index, &room);
-        if ((uint32_t)(uintptr_t)place == h.flash_addr) {
-            break;
-        }
-    }
-    if (h.magic != KPOD_MAGIC || index >= port_pod_store_count()) {
-        message(file->name, "Not a Pod for this board", BROWSE);
+    if (h.magic != KPOD_MAGIC) {
+        message(file->name, "Not a Pod", BROWSE);
         return;
     }
     port_pod_memory(&ram, &ram_size);
-    const kpod_limits_t limits = {h.flash_addr, room, (uint32_t)(uintptr_t)ram, ram_size,
-                                  port_pod_arch()};
-    /* The checksum covers image_size bytes, so the file must hold them all. */
+    const uint8_t *base = port_pod_store(0, &room);
+    /* First as it was built: this checks the whole file. The checksum covers image_size
+     * bytes, so the file must hold them all. */
+    kpod_limits_t limits = {h.flash_addr, room, (uint32_t)(uintptr_t)ram, ram_size,
+                            port_pod_arch(), 0, 0};
     const char *error = h.image_size > file->size ? "the file is cut short"
                                                   : kpod_check(stage, &limits);
+    if (error != NULL) {
+        message(file->name, error, BROWSE);
+        return;
+    }
+
+    const uint32_t block = block_size(), count = port_pod_store_count();
+    const uint32_t linked = (h.flash_addr - (uint32_t)(uintptr_t)base) / block;
+    h.name[KPOD_NAME_LEN - 1] = '\0';
+    previous = installed_as(h.name);
+    find_room();
+    uint32_t index = NONE;
+    if (previous != NONE && fits(previous, h.image_size, previous)) {
+        index = previous; /* replace the older copy where it is */
+    } else if (linked < count && fits(linked, h.image_size, NONE)) {
+        index = linked;
+    } else {
+        for (uint32_t i = 0; i < count && index == NONE; i++) {
+            index = fits(i, h.image_size, NONE) ? i : NONE;
+        }
+    }
+    if (index == NONE) {
+        char amount[16], why[64];
+        size_text(amount, sizeof amount, largest_free);
+        snprintf(why, sizeof why, "Too big: the largest that fits now is %s", amount);
+        message(file->name, why, BROWSE);
+        return;
+    }
+    const uint8_t *target = port_pod_store(index, &room);
+    if ((uint32_t)(uintptr_t)target != h.flash_addr) {
+        error = kpod_relocate(stage, file->size, (uint32_t)(uintptr_t)target);
+    }
+    if (error == NULL) {
+        limits = (kpod_limits_t){(uint32_t)(uintptr_t)target, room, (uint32_t)(uintptr_t)ram,
+                                 ram_size, port_pod_arch(), block, index * block};
+        error = kpod_check(stage, &limits);
+    }
     if (error != NULL) {
         message(file->name, error, BROWSE);
         return;
@@ -203,16 +364,10 @@ static void open_file(const fat_entry_t *file)
     chosen = index;
     image_size = h.image_size;
     snprintf(line1, sizeof line1, "Install %.31s?", h.name);
-    if (pod_name(index, old)) {
-        snprintf(line2, sizeof line2, "It replaces %.31s in place %lu.", old, (unsigned long)index);
-    } else {
-        snprintf(line2, sizeof line2, "%lu KB, place %lu.", (unsigned long)(image_size + 1023) / 1024,
-                 (unsigned long)index);
-    }
+    snprintf(line2, sizeof line2, "%lu KB.%s", (unsigned long)(image_size + 1023) / 1024,
+             previous != NONE ? " It replaces the installed one." : "");
     show(INSTALL_ASK);
 }
-
-static void draw(void);
 
 static void install(void)
 {
@@ -222,8 +377,11 @@ static void install(void)
 
     message("Installing...", "Do not switch off.", MENU);
     draw();
-    port_pod_frame(&stage, &stage_size);
+    port_staging(&stage, &stage_size);
     const bool ok = port_pod_store_write(chosen, stage, image_size);
+    if (ok && previous != NONE && previous != chosen) {
+        (void)port_pod_store_erase(previous); /* the older copy, only once the new one is in */
+    }
     (void)pod_name(chosen, name);
     port_log(ok ? "Menu: Pod installed" : "Menu: install failed");
     message(ok ? name : "Install failed", ok ? "Installed." : "The flash place was not written.", MENU);
@@ -291,6 +449,16 @@ static void draw(void)
     case MENU:
         row(0, "Install", "from SD card or USB drive", GREY);
         row(1, "Uninstall", "remove an app", GREY);
+        {
+            char amount[16], whole[16], line[64];
+            size_text(amount, sizeof amount, free_bytes);
+            size_text(whole, sizeof whole, port_pod_store_count() * block_size());
+            snprintf(line, sizeof line, "%s free of %s for apps", amount, whole);
+            centred(all.w / 2, 210, line, INK, 1);
+            size_text(amount, sizeof amount, largest_free);
+            snprintf(line, sizeof line, "Largest app that fits now: %s", amount);
+            centred(all.w / 2, 250, line, GREY, 0);
+        }
         break;
     case REMOVE_LIST: {
         char name[KPOD_NAME_LEN];

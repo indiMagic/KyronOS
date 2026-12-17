@@ -64,7 +64,7 @@ svg .b { font-weight: 700; }
   <div class="device"><img src="img/home1.png" alt="KyronOS Home screen"></div>
   <div class="facts">
     <div><b>12</b><span>apps installed</span></div>
-    <div><b>16</b><span>places of 128 KB for apps</span></div>
+    <div><b>15.75 MB</b><span>of flash for apps</span></div>
     <div><b>800&times;480</b><span>touch screen</span></div>
     <div><b>0.4</b><span>KGate API version</span></div>
   </div>
@@ -169,7 +169,7 @@ svg .b { font-weight: 700; }
     <figure><div class="screen"><img src="img/install.png" alt=""></div><figcaption><b>3. Confirm</b>The file has been checked. Nothing is written yet.</figcaption></figure>
     <figure><div class="screen"><img src="img/installed.png" alt=""></div><figcaption><b>4. Done</b>The app is on Home.</figcaption></figure>
     <figure><div class="screen"><img src="img/uninstall.png" alt=""></div><figcaption><b>Uninstall</b>Pick the app to remove.</figcaption></figure>
-    <figure><div class="screen"><img src="img/remove.png" alt=""></div><figcaption><b>Confirm removal</b>Its flash place becomes free.</figcaption></figure>
+    <figure><div class="screen"><img src="img/remove.png" alt=""></div><figcaption><b>Confirm removal</b>Its flash becomes free.</figcaption></figure>
   </div>
   <h2>Sources</h2>
   <table>
@@ -177,7 +177,7 @@ svg .b { font-weight: 700; }
     <tr><td>SD card</td><td>FAT16 or FAT32, in the board's slot</td></tr>
     <tr><td>USB drive</td><td>FAT16 or FAT32, on the micro-USB connector CN1 with an OTG adapter</td></tr>
   </table>
-  <p>Before writing, KyronOS checks the file's format, CPU, KGate version, size and checksum. A file goes into the place it was built for, and you are asked before it replaces another app.</p>
+  <p>Before writing, KyronOS checks the file's format, CPU, KGate version, size and checksum. An app is moved to wherever there is room, and you are asked before it replaces an older copy. The Menu shows the free room.</p>
   <p class="note">Screens 2 to 4 were captured with a test disk image. Reading a real card or drive has not been tried yet. exFAT, usual for cards over 32 GB, is not supported.</p>
   <div class="foot"><span>KyronOS Guide</span><span>5</span></div>
 </section>
@@ -230,7 +230,7 @@ if (kg_sensor(KG_SENSOR_CHIP, &amp;chip) == 0) {
   <h1>What goes in flash, RAM, stack and heap</h1>
   <p class="lead">Code, constants and the icon stay in external flash. Stack, variables and heap use RAM inside the chip. The drawing frame is in SDRAM. The linker script <code>sdk/pod.ld</code> places each one for you.</p>
   <svg viewBox="0 0 660 440" role="img" aria-label="Pod flash image on the left, Pod RAM and frame on the right">
-    <text class="b" x="0" y="16" font-size="13">External flash: one 128 KB place</text><text class="q" x="0" y="33">0x97000000 + place &#215; 0x20000 &middot; read, execute</text>
+    <text class="b" x="0" y="16" font-size="13">External flash: whole 128 KB blocks</text><text class="q" x="0" y="33">in 0x97000000 to 0x97FC0000 &middot; read, execute</text>
     <text class="b" x="360" y="16" font-size="13">Internal RAM: up to 256 KB</text><text class="q" x="360" y="33">from 0x24040000 &middot; read, write, no execute</text>
     <rect class="fb" x="0" y="46" width="290" height="46" rx="8"/><text class="b" x="14" y="66">Header, 80 bytes</text><text class="q" x="14" y="82">name, sizes, entry point, CRC</text>
     <rect class="fb" x="0" y="98" width="290" height="46" rx="8"/><text class="b" x="14" y="118">Icon, 18 KB</text><text class="q" x="14" y="134">96 &#215; 96 pixels, shown on Home</text>
@@ -245,7 +245,7 @@ if (kg_sensor(KG_SENSOR_CHIP, &amp;chip) == 0) {
     <rect class="fo" x="360" y="294" width="300" height="58" rx="8"/><text class="b" x="374" y="318">Drawing frame, 675 KB</text><text class="q" x="374" y="336">too big for internal RAM; 1 MB reserved</text>
     <path class="line" d="M290 330h35V131h30"/><path d="M349 126l9 5-9 5z" fill="#6e6e73"/>
     <text class="q" x="0" y="384">Lowest address at the top of each column. A real example, Calculator:</text>
-    <rect class="fn" x="0" y="394" width="660" height="40" rx="8"/><text x="14" y="419" font-size="11.5">Flash image 93 KB of 128 KB &middot; RAM 33 KB (stack 16 KB, heap 16 KB) &middot; frame 675 KB in SDRAM</text>
+    <rect class="fn" x="0" y="394" width="660" height="40" rx="8"/><text x="14" y="419" font-size="11.5">Flash image 93 KB, one block &middot; RAM 33 KB (stack 16 KB, heap 16 KB) &middot; frame 675 KB in SDRAM</text>
   </svg>
   <table style="margin-top:5mm">
     <tr><th>To put something in</th><th>Write it like this</th><th>Uses</th></tr>
@@ -274,7 +274,7 @@ if (kg_sensor(KG_SENSOR_CHIP, &amp;chip) == 0) {
     <rect class="fb" x="170" y="86" width="150" height="72" rx="8"/><text class="b" x="180" y="105" font-size="11.5">AXI lower 256 KB</text><text class="q" x="180" y="122">KyronOS code, copied</text><text class="q" x="180" y="137">at power-up: 117 KB</text>
     <rect class="fg" x="170" y="164" width="150" height="72" rx="8"/><text class="b" x="180" y="183" font-size="11.5">AXI upper 256 KB</text><text class="q" x="180" y="200">the running Pod:</text><text class="q" x="180" y="215">stack, data, heap</text>
     <rect class="fn" x="170" y="242" width="150" height="58" rx="8"/><text class="b" x="180" y="261" font-size="11.5">D2, D3, ITCM</text><text class="q" x="180" y="278">sensor buffers; rest free</text>
-    <rect class="fg" x="340" y="24" width="150" height="110" rx="8"/><text class="b" x="350" y="43" font-size="11.5">16 Pod places</text><text class="q" x="350" y="60">128 KB each = 2 MB</text><text class="q" x="350" y="75">at 0x97000000</text><text class="q" x="350" y="90">code runs from here</text>
+    <rect class="fg" x="340" y="24" width="150" height="110" rx="8"/><text class="b" x="350" y="43" font-size="11.5">Apps: 15.75 MB</text><text class="q" x="350" y="60">126 blocks of 128 KB</text><text class="q" x="350" y="75">at 0x97000000</text><text class="q" x="350" y="90">code runs from here</text>
     <rect class="fn" x="340" y="140" width="150" height="160" rx="8"/><text class="b" x="350" y="159" font-size="11.5">Other data</text><text class="q" x="350" y="176">from the board's</text><text class="q" x="350" y="191">earlier firmware;</text><text class="q" x="350" y="206">never written</text>
     <rect class="fo" x="510" y="24" width="150" height="72" rx="8"/><text class="b" x="520" y="43" font-size="11.5">Screen buffers</text><text class="q" x="520" y="60">two, 750 KB each</text>
     <rect class="fo" x="510" y="102" width="150" height="72" rx="8"/><text class="b" x="520" y="121" font-size="11.5">Pod frame 1 MB</text><text class="q" x="520" y="138">675 KB used</text>
@@ -302,13 +302,13 @@ if (kg_sensor(KG_SENSOR_CHIP, &amp;chip) == 0) {
 <section class="page">
   <div class="kicker">9 &middot; Pod limits</div>
   <h1>Minimum and maximum of a Pod</h1>
-  <p class="lead">One Pod is at most 128 KB of external flash, 256 KB of internal RAM and a 1 MB frame.</p>
+  <p class="lead">One Pod is at most 14 MB of external flash, 256 KB of internal RAM and a 1 MB frame.</p>
   <table>
     <tr><th>Area</th><th>Minimum</th><th>Default</th><th>Maximum</th><th>Where</th></tr>
-    <tr><td>Flash image</td><td>31 KB*</td><td>86&ndash;115 KB with graphics</td><td>128 KB</td><td>External flash</td></tr>
+    <tr><td>Flash image</td><td>31 KB*</td><td>86&ndash;115 KB with graphics</td><td>14 MB</td><td>External flash</td></tr>
     <tr><td>Header</td><td>80 B</td><td>80 B</td><td>80 B</td><td>in the image</td></tr>
     <tr><td>Icon</td><td>18 KB</td><td>18 KB</td><td>18 KB</td><td>in the image</td></tr>
-    <tr><td>Code, constants, data start values</td><td>a few KB</td><td>68&ndash;97 KB</td><td>109.9 KB</td><td>in the image</td></tr>
+    <tr><td>Code, constants, data start values</td><td>a few KB</td><td>68&ndash;97 KB</td><td>about 14 MB</td><td>in the image</td></tr>
     <tr><td>Stack</td><td>1 KB</td><td>16 KB</td><td>RAM minus the rest</td><td>Internal RAM</td></tr>
     <tr><td>Data and bss</td><td>0</td><td>1&ndash;6 KB</td><td>RAM minus the rest</td><td>Internal RAM</td></tr>
     <tr><td>Heap</td><td>0</td><td>16 KB</td><td>RAM minus the rest</td><td>Internal RAM</td></tr>
@@ -324,8 +324,15 @@ if (kg_sensor(KG_SENSOR_CHIP, &amp;chip) == 0) {
     <li>In the build script, <code>STACK 0</code> or <code>HEAP 0</code> means the default of 16 KB.</li>
     <li>If a Pod does not fit, the build fails; KyronOS also checks each image before running it.</li>
   </ul>
-  <h2>How many Pods</h2>
-  <p>16 places in external flash. One Pod runs at a time, so RAM is needed for only one.</p>
+  <h2>Room for apps</h2>
+  <p>15.75 MB of external flash. A Pod takes whole 128 KB blocks, as many as it needs. The Menu shows the room left and the largest app that fits now.</p>
+  <table>
+    <tr><th>Installed</th><th>Free</th><th>Largest app that fits</th></tr>
+    <tr><td>Nothing</td><td>15.75 MB</td><td>14 MB</td></tr>
+    <tr><td>The 13 apps of this guide</td><td>14.1 MB</td><td>7 MB</td></tr>
+    <tr><td>Two large apps</td><td colspan="2">for example 7 MB each</td></tr>
+  </table>
+  <p>A large Pod must start on a multiple of its size rounded up to a power of two, so free room can be more than the largest app. Home shows up to 32 apps. Only one Pod runs at a time.</p>
 <pre>kyron_add_pod(game NAME "Game" PLACE 13 ICON icon.png
               STACK 32768 HEAP 131072 SOURCES src/main.c)</pre>
   <p>A stack overflow stops the Pod. A <code>malloc</code> beyond the heap returns <code>NULL</code>, so check it.</p>
@@ -374,7 +381,7 @@ if (kg_sensor(KG_SENSOR_CHIP, &amp;chip) == 0) {
   <ol>
     <li>Create <code>pods/counter/src/</code> and copy <code>CMakePresets.json</code> from another Pod.</li>
     <li>Add a 96 &times; 96 <code>icon.png</code>.</li>
-    <li>Add <code>CMakeLists.txt</code> with a free place from 0 to 15:</li>
+    <li>Add <code>CMakeLists.txt</code>. <code>PLACE</code> is the block it is built for, 0 to 125:</li>
   </ol>
 <pre>cmake_minimum_required(VERSION 3.22)
 project(counter_pod C)
@@ -763,15 +770,15 @@ uint32_t pg_random(uint32_t limit);
     <tr><td><code>0x20000000</code></td><td>System data and stacks (128 KB DTCM)</td></tr>
     <tr><td><code>0xD0000000</code></td><td>Two screen buffers in SDRAM</td></tr>
     <tr><td><code>0xD0400000</code></td><td>Drawing frame of the running Pod</td></tr>
-    <tr><td><code>0x97000000</code></td><td>16 Pod places in external flash</td></tr>
+    <tr><td><code>0x97000000</code></td><td>Apps: 15.75 MB of external flash</td></tr>
   </table>
   <h2>If something goes wrong</h2>
   <table>
     <tr><th>Symptom or limit</th><th>What to do</th></tr>
     <tr><td>Screen blank after power-up</td><td>Press reset; if still blank, use <code>run-ram.ps1</code> and read the log</td></tr>
-    <tr><td>New app missing from Home</td><td>Check its place is 0&ndash;15 and unused, then reinstall</td></tr>
+    <tr><td>New app missing from Home</td><td>Read the log; install it from the Menu, which finds room</td></tr>
     <tr><td>Card or drive not readable</td><td>Format it as FAT32; the screen says what failed</td></tr>
-    <tr><td>Image too big</td><td>A Pod must fit in 128 KB with its icon and font</td></tr>
+    <tr><td>&ldquo;Too big&rdquo; in the Menu</td><td>Remove apps; install large ones first</td></tr>
     <tr><td>&ldquo;Was stopped&rdquo; on Home</td><td>The log shows the fault and address</td></tr>
   </table>
   <p class="note">There are no app permissions or signatures yet, so any installed app can use the microphone.</p>

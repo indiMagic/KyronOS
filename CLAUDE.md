@@ -80,7 +80,7 @@ Fill these in as the build is created and keep them up to date:
 - STM32 start at power-up: `ports/stm32h747-disco/flash.ps1` writes KyronOS to `0x081C0000` and sets BOOT_CM7_ADD0 there and BCM4=0 (`-Undo` restores `0x08000000` and BCM4=1).
 - ESP32-S3 build, flash and monitor: _TBD (`idf.py` in `ports/esp32s3-lcd43`)_
 - Host tests: `python -m unittest discover tests`, and compile and run `tests/test_pod_image.c` and `tests/test_graphics.c` (commands at the top of each file)
-- Build and install Pods into QSPI flash: `ports/stm32h747-disco/install-pod.ps1 [-Pods hello]`. It only writes places that are blank or already hold a Pod.
+- Build and install Pods into QSPI flash: `ports/stm32h747-disco/install-pod.ps1 [-Pods hello]`. It only writes flash blocks that are blank or hold the Pod being replaced; the last 256 KB of the QSPI flash is never written.
 
 ## Current milestone
 

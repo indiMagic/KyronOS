@@ -1,6 +1,7 @@
 /* Host test for kernel/pod_image.c.
  * gcc -std=c11 -Iinclude -Ikernel tests/test_pod_image.c kernel/pod_image.c -o test && ./test */
 #include <assert.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -67,6 +68,41 @@ int main(void)
     REJECTS(image.h.entry = 0x24000001);
     REJECTS(image.h.entry = FLASH + 72);
     REJECTS(memset(image.h.name, 'x', sizeof image.h.name));
+
+    /* Sizes: whole blocks, whole eighths of the protection region. */
+    const uint32_t k = 1024U, block = 128U * 1024U;
+    assert(kpod_span(1, block) == block && kpod_region(1, block) == block);
+    assert(kpod_span(129 * k, block) == 256 * k);
+    assert(kpod_span(300 * k, block) == 384 * k && kpod_region(300 * k, block) == 512 * k);
+    assert(kpod_span(5000 * k, block) == 5120 * k && kpod_region(5000 * k, block) == 8192 * k);
+    assert(kpod_span(14000 * k, block) == 14336 * k);
+
+    /* Moving an image: the listed words and the header follow it, and the checksum holds. */
+    static uint8_t file[SIZE + 16];
+    make();
+    image.h.entry = (FLASH + 100) | 1U;
+    assert(check() == NULL);
+    memcpy(file, image.bytes, SIZE);
+    const uint32_t offsets[1] = {offsetof(kpod_header_t, entry)};
+    const uint32_t head[3] = {KPOD_RELOC_MAGIC, 1,
+                              crc32((const uint8_t *)offsets, sizeof offsets)};
+    memcpy(file + SIZE, head, sizeof head);
+    memcpy(file + SIZE + 12, offsets, sizeof offsets);
+    assert(kpod_relocate(file, SIZE, FLASH + 0x20000) != NULL); /* no table */
+    assert(kpod_relocate(file, sizeof file, FLASH + 0x20000) == NULL);
+    kpod_header_t moved;
+    memcpy(&moved, file, sizeof moved);
+    assert(moved.flash_addr == FLASH + 0x20000 && moved.entry == ((FLASH + 0x20064) | 1U));
+    kpod_limits_t there = limits;
+    there.flash_addr = FLASH + 0x20000;
+    assert(kpod_check(file, &there) == NULL);
+    there.block = 0x20000;
+    there.offset = 0x20000;
+    assert(kpod_check(file, &there) == NULL);
+    there.flash_size = 0x1000;
+    assert(kpod_check(file, &there) != NULL);
+    file[SIZE + 12] ^= 4; /* damaged table */
+    assert(kpod_relocate(file, sizeof file, FLASH) != NULL);
 
     assert(kpod_range_ok(RAM, 4, RAM, 16));
     assert(kpod_range_ok(RAM + 12, 4, RAM, 16));

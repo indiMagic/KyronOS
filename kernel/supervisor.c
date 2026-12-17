@@ -150,8 +150,12 @@ static const char *stored_pod_error(uint32_t index, const uint8_t **image, kpod_
     if (h->magic != KPOD_MAGIC) {
         return "empty";
     }
+    uint32_t block, whole;
+    const uint8_t *first = port_pod_store(0, &whole);
+    (void)port_pod_store(port_pod_store_count() - 1U, &block);
     const kpod_limits_t limits = {(uint32_t)(uintptr_t)*image, room, (uint32_t)(uintptr_t)ram,
-                                  ram_size, port_pod_arch()};
+                                  ram_size, port_pod_arch(),
+                                  block, (uint32_t)(*image - first)};
     return kpod_check(*image, &limits);
 }
 
@@ -265,48 +269,40 @@ static void run_pod(uint32_t index)
     port_log(line);
 }
 
-/* Reads the flash places and draws Home. Flash only changes while KyronOS is not running. */
-static uint32_t installed; /* bit i: place i holds a Pod that passed the checks */
-
-static void scan_pods(void)
-{
-    uint32_t count = port_pod_store_count();
-
-    installed = 0;
-    for (uint32_t i = 0; i < count && i < 32U; i++) {
-        kpod_header_t h;
-        const uint8_t *image;
-        const char *error = stored_pod_error(i, &image, &h);
-        char line[128];
-        if (error == NULL) {
-            installed |= 1U << i;
-            snprintf(line, sizeof line, "Home: '%.31s' in place %lu", h.name, (unsigned long)i);
-            port_log(line);
-        } else if (strcmp(error, "empty") != 0) {
-            snprintf(line, sizeof line, "Place %lu rejected: %s", (unsigned long)i, error);
-            port_log(line);
-        }
-    }
-}
-
-static uint8_t icon_place[HOME_MAX_ICONS]; /* the flash place behind each icon on Home */
+/* Reads the flash and lists the Pods on Home. Flash only changes while no Pod runs. */
+static uint8_t icon_place[HOME_MAX_ICONS]; /* the first block of the Pod behind each icon */
 
 static void load_home(void)
 {
     static const char *names[HOME_MAX_ICONS];
     static const uint16_t *icons[HOME_MAX_ICONS];
+    const uint32_t count = port_pod_store_count();
+    uint32_t shown = 0, block = 0;
 
-    uint32_t shown = 0;
-    for (uint32_t i = 0; i < 32U && shown < HOME_MAX_ICONS; i++) {
-        uint32_t room;
-        if (installed & (1U << i)) {
-            const uint8_t *image = port_pod_store(i, &room);
-            const kpod_header_t *h = (const kpod_header_t *)(const void *)image;
-            names[shown] = h->name;
-            icons[shown] = (const uint16_t *)(const void *)(image + h->icon_offset);
+    if (count > 0) {
+        (void)port_pod_store(count - 1U, &block);
+    }
+    for (uint32_t i = 0; i < count && shown < HOME_MAX_ICONS;) {
+        kpod_header_t h;
+        const uint8_t *image;
+        const char *error = stored_pod_error(i, &image, &h);
+        char line[128];
+        if (error == NULL) {
+            names[shown] = ((const kpod_header_t *)(const void *)image)->name;
+            icons[shown] = (const uint16_t *)(const void *)(image + h.icon_offset);
             icon_place[shown] = (uint8_t)i;
             shown++;
+            snprintf(line, sizeof line, "Home: '%.31s' at block %lu, %lu KB", h.name,
+                     (unsigned long)i, (unsigned long)(h.image_size + 1023U) / 1024U);
+            port_log(line);
+            i += kpod_span(h.image_size, block) / block; /* the rest of it is not another Pod */
+            continue;
         }
+        if (strcmp(error, "empty") != 0) {
+            snprintf(line, sizeof line, "Block %lu rejected: %s", (unsigned long)i, error);
+            port_log(line);
+        }
+        i++;
     }
     home_set_pods(names, icons, (int)shown);
 }
@@ -331,14 +327,12 @@ static void run_manage(void)
         os_sleep_ms(TICK_MS);
     }
     notice[0] = '\0';
-    scan_pods();
     load_home();
 }
 
 static void supervisor(void *arg)
 {
     (void)arg;
-    scan_pods();
     load_home();
     show_home();
     port_log("Kernel running; Home is shown");

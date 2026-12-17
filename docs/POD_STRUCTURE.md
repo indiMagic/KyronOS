@@ -6,7 +6,7 @@ Version 1. Every native Pod follows this layout. One Pod runs at a time.
 
 | Area | Where (STM32H747I-DISCO) | Size | Pod may | Lifetime |
 |---|---|---|---|---|
-| Image: header, icon, code, constants | External QSPI flash, `0x97000000 + place x 0x20000` | 128 KB, 16 places | read, execute | Until reinstalled |
+| Image: header, icon, code, constants | External QSPI flash, `0x97000000` to `0x97FC0000` | 126 blocks of 128 KB; one Pod up to 14 MB | read, execute | Until reinstalled |
 | RAM: stack, data, bss, heap | Internal AXI SRAM, `0x24040000` | up to 256 KB | read, write | One run |
 | Drawing frame | External SDRAM, `0xD0400000` | 1 MB | read, write | One run |
 
@@ -23,8 +23,22 @@ offset 80     +--------------------------+
               | .text    code            |
               | .rodata  constants       |
               | start values of .data    |
-              +--------------------------+  at most 128 KB in total
+              +--------------------------+  at most 14 MB in total
 ```
+
+### Where an image goes
+
+A Pod takes whole 128 KB blocks, as many as it needs. Its memory protection region is its size
+rounded up to a power of two (at least one block), and it starts on a multiple of that region.
+The blocks kept for it are rounded up to eighths of the region, and the eighths beyond are
+switched off, so a Pod cannot reach its neighbours (`kpod_region`, `kpod_span` in `pod.h`).
+
+### Moving a Pod (relocation)
+
+A `.kpod` file is the image followed by a table of the words in it that hold addresses inside
+the image: `"RELO"`, count, CRC-32 of the list, then one offset per word. The installer adds the
+distance moved to each, sets `flash_addr` and the checksum again, and writes only the image.
+Pods must be compiled with `-mword-relocations`. `PLACE` is only the block a Pod is linked for.
 
 ### Header (little-endian)
 
@@ -80,7 +94,7 @@ Pod needs no code for it.
 ## Declaring a Pod
 
 ```cmake
-kyron_add_pod(<target> NAME <text> PLACE <0-15> ICON <png> SOURCES <files>
+kyron_add_pod(<target> NAME <text> PLACE <block> ICON <png> SOURCES <files>
               [STACK <bytes>] [HEAP <bytes>])
 ```
 

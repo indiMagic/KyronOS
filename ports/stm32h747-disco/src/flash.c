@@ -1,6 +1,5 @@
 /* External QSPI flash (two MT25TL01G), memory mapped for reading and execution.
- * KyronOS writes only Pod places, and only ones that are blank or already hold a Pod. */
-#include <stdio.h>
+ * KyronOS writes only the Pod area, and there only blank blocks and blocks holding a Pod. */
 #include <string.h>
 
 #include "kyron/pod.h"
@@ -30,18 +29,46 @@ static const uint8_t *place(uint32_t index)
     return (const uint8_t *)(POD_STORE_ADDR + index * POD_PLACE_SIZE);
 }
 
-/* Other data may live in this flash: never erase a place that is not ours. */
-static bool may_write(uint32_t index)
+static bool blank(uint32_t index)
 {
-    if (index >= POD_PLACE_COUNT) {
-        return false;
-    }
     const uint32_t *word = (const uint32_t *)(const void *)place(index);
-    if (word[0] == KPOD_MAGIC) {
-        return true;
-    }
     for (uint32_t i = 0; i < POD_PLACE_SIZE / 4U; i++) {
         if (word[i] != 0xFFFFFFFFU) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static uint32_t blocks_for(uint32_t bytes)
+{
+    return (bytes + POD_PLACE_SIZE - 1U) / POD_PLACE_SIZE;
+}
+
+/* Blocks holding the Pod that starts at "index", or 0 if none starts there. */
+static uint32_t pod_blocks(uint32_t index)
+{
+    kpod_header_t h;
+
+    memcpy(&h, place(index), sizeof h);
+    if (h.magic != KPOD_MAGIC) {
+        return 0;
+    }
+    if (h.flash_addr != (uint32_t)(uintptr_t)place(index) || h.image_size < sizeof h ||
+        h.image_size > (POD_PLACE_COUNT - index) * POD_PLACE_SIZE) {
+        return 1; /* a damaged Pod holds its first block */
+    }
+    return blocks_for(h.image_size);
+}
+
+/* Other data may live in this flash: only blank blocks and the Pod's own may be erased. */
+static bool may_write(uint32_t index, uint32_t blocks)
+{
+    if (index >= POD_PLACE_COUNT || blocks > POD_PLACE_COUNT - index) {
+        return false;
+    }
+    for (uint32_t i = pod_blocks(index); i < blocks; i++) {
+        if (!blank(index + i)) {
             return false;
         }
     }
@@ -67,15 +94,20 @@ static bool timing(uint32_t divider, uint32_t shift)
     return HAL_QSPI_Init(&hqspi) == HAL_OK;
 }
 
-/* Erases the place and, if "image" is given, programs it. The caller has checked the place. */
-static bool program(uint32_t index, const uint8_t *image, uint32_t size)
+/* Erases blocks and, if "image" is given, programs it. The caller has checked the blocks. */
+static bool program(uint32_t index, uint32_t blocks, const uint8_t *image, uint32_t size)
 {
     const uint32_t address = POD_STORE_ADDR - QSPI_ADDR + index * POD_PLACE_SIZE;
 
     port_flash_window(false);
-    /* 128 KB, a 64 KB sector in each of the two chips: exactly one place. */
-    bool ok = BSP_QSPI_DisableMemoryMappedMode(0) == BSP_ERROR_NONE && timing(7U, QSPI_SAMPLE_SHIFTING_HALFCYCLE) &&
-              BSP_QSPI_EraseBlock(0, address, BSP_QSPI_ERASE_128K) == BSP_ERROR_NONE && ready();
+    bool ok = BSP_QSPI_DisableMemoryMappedMode(0) == BSP_ERROR_NONE &&
+              timing(7U, QSPI_SAMPLE_SHIFTING_HALFCYCLE);
+    /* Last block first: the header goes last, so a cut-off removal can be repeated. */
+    for (uint32_t i = blocks; ok && i-- > 0;) {
+        /* 128 KB, a 64 KB sector in each of the two chips: exactly one block. */
+        ok = BSP_QSPI_EraseBlock(0, address + i * POD_PLACE_SIZE, BSP_QSPI_ERASE_128K) ==
+                 BSP_ERROR_NONE && ready();
+    }
     if (ok && image != NULL) {
         ok = BSP_QSPI_Write(0, (uint8_t *)(uintptr_t)image, address, size) == BSP_ERROR_NONE &&
              ready();
@@ -84,36 +116,33 @@ static bool program(uint32_t index, const uint8_t *image, uint32_t size)
         port_log("Flash: erase or write reported an error");
     }
     /* Back to the timing set at start-up for fast double-edge reads. */
-    ok = timing(3U, QSPI_SAMPLE_SHIFTING_NONE) && BSP_QSPI_EnableMemoryMappedMode(0) == BSP_ERROR_NONE && ok;
+    ok = timing(3U, QSPI_SAMPLE_SHIFTING_NONE) &&
+         BSP_QSPI_EnableMemoryMappedMode(0) == BSP_ERROR_NONE && ok;
     port_flash_window(true);
     return ok;
 }
 
 bool port_pod_store_erase(uint32_t index)
 {
-    return may_write(index) && program(index, NULL, 0);
+    const uint32_t blocks = index < POD_PLACE_COUNT ? pod_blocks(index) : 0U;
+    return blocks != 0 && program(index, blocks, NULL, 0);
 }
 
 bool port_pod_store_write(uint32_t index, const uint8_t *image, uint32_t size)
 {
-    if (size > POD_PLACE_SIZE || !may_write(index)) {
+    if (size == 0 || index >= POD_PLACE_COUNT || size > POD_PLACE_COUNT * POD_PLACE_SIZE) {
         return false;
     }
-    if (program(index, image, size) && memcmp(place(index), image, size) == 0) {
+    const uint32_t blocks = blocks_for(size);
+    const uint32_t old = pod_blocks(index);
+    const uint32_t erase = old > blocks ? old : blocks; /* a longer old Pod goes entirely */
+    if (!may_write(index, erase)) {
+        return false;
+    }
+    if (program(index, erase, image, size) && memcmp(place(index), image, size) == 0) {
         return true;
     }
-    uint32_t first = 0, wrong = 0;
-    for (uint32_t i = size; i-- > 0;) {
-        if (place(index)[i] != image[i]) {
-            first = i;
-            wrong++;
-        }
-    }
-    char line[96];
-    snprintf(line, sizeof line, "Flash: %lu of %lu bytes differ, first at %lu (%02X, want %02X)",
-             (unsigned long)wrong, (unsigned long)size, (unsigned long)first, place(index)[first],
-             image[first]);
-    port_log(line);
-    (void)program(index, NULL, 0); /* leave a blank place, not half a Pod */
+    port_log("Flash: what was read back differs");
+    (void)program(index, blocks, NULL, 0); /* leave blank blocks, not half a Pod */
     return false;
 }

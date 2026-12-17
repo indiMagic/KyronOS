@@ -15,8 +15,11 @@
 
 #define QSPI_ADDR 0x90000000U       /* 128 MB of external flash, memory mapped */
 #define POD_STORE_ADDR 0x97000000U  /* Pod code and icons, executed in place */
-#define POD_PLACE_SIZE 0x00020000U /* also the flash erase block */
-#define POD_PLACE_COUNT 16U
+#define POD_PLACE_SIZE 0x00020000U /* a block: the flash erase size; a Pod takes one or more */
+#define POD_PLACE_COUNT 126U       /* 15.75 MB; the last 256 KB of the flash is not ours */
+/* Where a .kpod file is loaded and checked before it is written to flash. */
+#define STAGING_ADDR 0xD0800000U
+#define STAGING_SIZE 0x01000000U
 
 /* Sensor buffers: the upper half of D3 SRAM, which BDMA can reach. */
 #define SENSOR_RAM_ADDR 0x38008000U

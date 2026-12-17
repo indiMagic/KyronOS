@@ -56,5 +56,8 @@ const char *port_media_open(uint32_t media);
 bool port_media_read(uint32_t media, uint32_t sector, uint8_t *buffer);
 /* Stops a source that was opened, when nothing more will be read from it. */
 void port_media_close(uint32_t media);
+/* Returns a large RAM area for loading a .kpod file before it is written. A Pod place is one
+ * erase block; an image may fill several, and port_pod_store gives the room to the end. */
+void port_staging(uint8_t **base, uint32_t *size);
 
 #endif
