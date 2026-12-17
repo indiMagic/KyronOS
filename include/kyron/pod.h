@@ -1,5 +1,6 @@
 /* Header at the start of a native Pod image in external flash. Code and icon stay in flash
- * and execute in place; stack, variables and heap live in the Pod's RAM area. This is a
+ * and execute in place; stack, variables and heap live in the Pod's RAM area; its drawing frame in a second area.
+ * This is a
  * development format: the full .kpod package of POD-05 (manifest, signature, WebAssembly)
  * is not built yet. */
 #ifndef KYRON_POD_H

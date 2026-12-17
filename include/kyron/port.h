@@ -40,5 +40,7 @@ void port_sensors_stop(void);
 /* Like port_display_present, when only these rows were drawn since the last one.
  * rows 0 only swaps: the caller must repaint everything it drew before it next draws elsewhere. */
 void port_display_present_rows(uint16_t y, uint16_t rows);
+/* Returns the area a running Pod gets, besides its RAM, to draw its frame in. */
+void port_pod_frame(uint8_t **base, uint32_t *size);
 
 #endif

@@ -1,5 +1,5 @@
 /* Sections of a native Pod. The generated memory layout, included first, defines CODE
- * (this Pod's place in external flash) and RAM (the Pod RAM area). */
+ * (this Pod's place in external flash), RAM (the Pod RAM area) and FRAME (for drawing). */
 ENTRY(pod_start)
 
 SECTIONS
@@ -50,6 +50,9 @@ SECTIONS
         __heap_end = .;
         end = __heap_start;
     } >RAM
+
+    /* The drawing frame is apart from the Pod's RAM; the kernel clears it. */
+    .frame (NOLOAD) : { *(.frame) } >FRAME
 
     __pod_image_size = __data_load + SIZEOF(.data) - __pod_flash_addr;
     __pod_ram_size = __heap_end - __pod_ram_addr;

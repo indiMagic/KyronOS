@@ -41,6 +41,12 @@ void port_pod_memory(uint8_t **base, uint32_t *size)
     *size = POD_RAM_SIZE;
 }
 
+void port_pod_frame(uint8_t **base, uint32_t *size)
+{
+    *base = (uint8_t *)POD_FRAME_ADDR;
+    *size = POD_FRAME_SIZE;
+}
+
 uint16_t port_pod_arch(void)
 {
     return KPOD_ARCH_ARMV7EM;
@@ -106,7 +112,7 @@ static uint8_t region_size(uint32_t bytes, uint32_t *actual)
     return code;
 }
 
-/* Regions 3 and 4 give the unprivileged Pod task its own flash place and its own RAM.
+/* Regions 3, 4 and 6 give the unprivileged Pod task its own flash place, RAM and frame.
  * With no Pod, unprivileged code can access nothing. */
 uint32_t port_pod_protect(const void *code, uint32_t bytes, uint32_t wanted_ram)
 {
@@ -114,15 +120,18 @@ uint32_t port_pod_protect(const void *code, uint32_t bytes, uint32_t wanted_ram)
     if (code == NULL) {
         HAL_MPU_DisableRegion(MPU_REGION_NUMBER3);
         HAL_MPU_DisableRegion(MPU_REGION_NUMBER4);
+        HAL_MPU_DisableRegion(MPU_REGION_NUMBER6);
         code_addr = code_size = ram_size = 0;
     } else {
         code_addr = (uint32_t)code;
         code_size = bytes;
         region(MPU_REGION_NUMBER3, code_addr, MPU_REGION_SIZE_128KB, MPU_REGION_PRIV_RO_URO,
                true, true);
-        /* Write-through cached: the Pod renders frames here. */
+        /* Write-through cached, so the display hardware sees what was written. */
         region(MPU_REGION_NUMBER4, POD_RAM_ADDR, region_size(wanted_ram, &ram_size),
                MPU_REGION_FULL_ACCESS, false, true);
+        region(MPU_REGION_NUMBER6, POD_FRAME_ADDR, MPU_REGION_SIZE_1MB, MPU_REGION_FULL_ACCESS,
+               false, true);
     }
     HAL_MPU_Enable(MPU_PRIVILEGED_DEFAULT);
     SCB_CleanInvalidateDCache(); /* no line of one Pod is left for the next */

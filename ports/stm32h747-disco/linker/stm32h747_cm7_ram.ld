@@ -3,7 +3,7 @@ ENTRY(Reset_Handler)
 
 MEMORY
 {
-    AXI_SRAM (rwx) : ORIGIN = 0x24000000, LENGTH = 512K  /* code, constants */
+    AXI_SRAM (rwx) : ORIGIN = 0x24000000, LENGTH = 256K  /* code, constants; above it is Pod RAM */
     DTCM     (rw)  : ORIGIN = 0x20000000, LENGTH = 128K  /* data, heap, stack */
 }
 

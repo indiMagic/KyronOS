@@ -21,6 +21,7 @@ function(kyron_add_pod target)
 {
     CODE (rx) : ORIGIN = ${flash}, LENGTH = ${KYRON_POD_PLACE_SIZE}
     RAM  (rw) : ORIGIN = ${KYRON_POD_RAM}, LENGTH = ${KYRON_POD_RAM_SIZE}
+    FRAME (rw) : ORIGIN = ${KYRON_POD_FRAME}, LENGTH = ${KYRON_POD_FRAME_SIZE}
 }
 ")
     set(icon_c ${CMAKE_CURRENT_BINARY_DIR}/icon.c)

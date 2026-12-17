@@ -6,8 +6,12 @@
 #define FRAMEBUFFER_0 SDRAM_ADDR
 #define FRAMEBUFFER_1 (SDRAM_ADDR + 0x00200000U)
 
-#define POD_RAM_ADDR 0xD0400000U /* stack, variables and heap of the running Pod */
-#define POD_RAM_SIZE 0x00400000U
+/* Stack, variables and heap of the running Pod: the upper half of AXI SRAM. */
+#define POD_RAM_ADDR 0x24040000U
+#define POD_RAM_SIZE 0x00040000U
+/* The running Pod's drawing frame, too big for internal RAM. */
+#define POD_FRAME_ADDR 0xD0400000U
+#define POD_FRAME_SIZE 0x00100000U
 
 #define QSPI_ADDR 0x90000000U       /* 128 MB of external flash, memory mapped */
 #define POD_STORE_ADDR 0x97000000U  /* Pod code and icons, executed in place */

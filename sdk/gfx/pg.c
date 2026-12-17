@@ -5,7 +5,7 @@
 
 #include "pg_font.h"
 
-static uint16_t frame[PG_W * PG_H];
+static uint16_t frame[PG_W * PG_H] __attribute__((section(".frame")));
 
 static float clamp01(float v)
 {

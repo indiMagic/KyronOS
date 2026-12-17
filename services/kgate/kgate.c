@@ -20,6 +20,9 @@ static const uint8_t *pod_ptr(const kgate_pod_t *pod, uint32_t ptr, uint32_t len
     if (kpod_range_ok(ptr, len, (uint32_t)(uintptr_t)pod->ram, pod->ram_size)) {
         return pod->ram + (ptr - (uint32_t)(uintptr_t)pod->ram);
     }
+    if (kpod_range_ok(ptr, len, (uint32_t)(uintptr_t)pod->frame, pod->frame_size)) {
+        return pod->frame + (ptr - (uint32_t)(uintptr_t)pod->frame);
+    }
     if (kpod_range_ok(ptr, len, (uint32_t)(uintptr_t)pod->code, pod->code_size)) {
         return pod->code + (ptr - (uint32_t)(uintptr_t)pod->code);
     }

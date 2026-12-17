@@ -174,11 +174,17 @@ static void run_pod(uint32_t index)
     notice[0] = '\0';
     /* Code stays in flash; only the Pod's RAM area is prepared. */
     const uint32_t ram_given = port_pod_protect(image, h.image_size, h.ram_size);
-    memset(ram, 0, ram_given);
+    /* The whole area, not only this Pod's share: nothing of any earlier run is left. */
+    memset(ram, 0, ram_room);
+    uint8_t *frame;
+    uint32_t frame_size;
+    port_pod_frame(&frame, &frame_size);
+    memset(frame, 0, frame_size);
     static uint32_t touch_word;
     launch_touch = true; /* the tap that started the Pod is not its own */
     touch_word = pod_touch();
-    const kgate_pod_t pod = {name, image, h.image_size, ram, ram_given, &touch_word};
+    const kgate_pod_t pod = {name,  image,      h.image_size, ram, ram_given,
+                             frame, frame_size, &touch_word};
 
     snprintf(line, sizeof line, "Starting Pod '%s': code at 0x%08lX, %lu bytes of RAM", name,
              (unsigned long)(uintptr_t)image, (unsigned long)ram_given);
@@ -251,8 +257,10 @@ static void run_pod(uint32_t index)
     port_sensors_stop();
     (void)port_pod_protect(NULL, 0, 0);
     /* Nothing of the Pod's stack, variables or heap outlives it. */
-    memset(ram, 0, ram_given);
-    snprintf(line, sizeof line, "Pod '%s': %lu bytes of RAM erased", name, (unsigned long)ram_given);
+    memset(ram, 0, ram_room);
+    memset(frame, 0, frame_size);
+    snprintf(line, sizeof line, "Pod '%s': %lu bytes of RAM and %lu of frame erased", name,
+             (unsigned long)ram_room, (unsigned long)frame_size);
     port_log(line);
 }
 
