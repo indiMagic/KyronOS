@@ -67,6 +67,20 @@
         }
       },
       "problemMatcher": "$gcc"
+    },
+    {
+      "label": "STM32: push hello Pod",
+      "type": "process",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/ports/stm32h747-disco/push-pod.ps1"
+      ],
+      "dependsOn": "Pod: build hello",
+      "problemMatcher": []
     }
   ]
 }

@@ -14,7 +14,7 @@ SECTIONS
         *(.glue_7t)
     } >POD
 
-    .rodata : { . = ALIGN(4); *(.rodata*) } >POD
+    .rodata : { . = ALIGN(4); *(.rodata*) . = ALIGN(4); } >POD
     .ARM.exidx : { *(.ARM.exidx*) } >POD
 
     .data :

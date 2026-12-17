@@ -10,6 +10,20 @@ add_executable(kyronos
     src/main.c
     src/board.c
     src/stm32h7xx_it.c
+    src/port_stm32.c
+    src/sdram.c
+    ../../kernel/supervisor.c
+    ../../kernel/pod_image.c
+    ../../kernel/os/os_freertos.c
+    ../../services/kgate/kgate.c
+    ../../third_party/FreeRTOS/tasks.c
+    ../../third_party/FreeRTOS/list.c
+    ../../third_party/FreeRTOS/portable/GCC/ARM_CM7/r0p1/port.c
+    vendor/bsp/STM32H747I-DISCO/stm32h747i_discovery_sdram.c
+    vendor/bsp/Components/is42s32800j/is42s32800j.c
+    vendor/hal/src/stm32h7xx_hal_sdram.c
+    vendor/hal/src/stm32h7xx_hal_mdma.c
+    vendor/hal/src/stm32h7xx_ll_fmc.c
     vendor/startup/startup_stm32h747xx.s
     vendor/startup/system_stm32h7xx.c
     vendor/hal/src/stm32h7xx_hal.c
@@ -24,11 +38,21 @@ add_executable(kyronos
 )
 set_target_properties(kyronos PROPERTIES SUFFIX ".elf" LINK_DEPENDS ${LINKER_SCRIPT})
 
-target_include_directories(kyronos PRIVATE src)
+target_include_directories(kyronos PRIVATE
+    src
+    ../../include
+    ../../kernel
+    ../../kernel/os
+    ../../services/kgate
+    ../../third_party/FreeRTOS/include
+    ../../third_party/FreeRTOS/portable/GCC/ARM_CM7/r0p1
+)
 target_include_directories(kyronos SYSTEM PRIVATE
     vendor/cmsis/include
     vendor/cmsis/device
     vendor/hal/inc
+    vendor/bsp/STM32H747I-DISCO
+    vendor/bsp/Components/is42s32800j
 )
 target_compile_definitions(kyronos PRIVATE STM32H747xx CORE_CM7 USE_HAL_DRIVER)
 
