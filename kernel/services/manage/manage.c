@@ -10,6 +10,7 @@
 #include "embrin/pod.h"
 #include "embrin/port.h"
 #include "pod_image.h"
+#include "sign.h"
 
 #define BAR_H 48
 #define ROW_TOP 58
@@ -313,14 +314,21 @@ static void open_file(const fat_entry_t *file)
         message(file->name, "Not a Pod", BROWSE);
         return;
     }
+    /* Nothing else about the file is trusted until the signature has been checked (POD-05). */
+    uint32_t file_size = 0;
+    const char *error = kpod_verify(stage, file->size, &file_size);
+    if (error != NULL) {
+        port_log("Menu: file refused, bad or missing signature");
+        message(file->name, error, BROWSE);
+        return;
+    }
     port_pod_memory(&ram, &ram_size);
     const uint8_t *base = port_pod_store(0, &room);
     /* First as it was built: this checks the whole file. The checksum covers image_size
      * bytes, so the file must hold them all. */
     kpod_limits_t limits = {h.flash_addr, room, (uint32_t)(uintptr_t)ram, ram_size,
                             port_pod_arch(), 0, 0};
-    const char *error = h.image_size > file->size ? "the file is cut short"
-                                                  : kpod_check(stage, &limits);
+    error = h.image_size > file_size ? "the file is cut short" : kpod_check(stage, &limits);
     if (error != NULL) {
         message(file->name, error, BROWSE);
         return;
@@ -350,7 +358,7 @@ static void open_file(const fat_entry_t *file)
     }
     const uint8_t *target = port_pod_store(index, &room);
     if ((uint32_t)(uintptr_t)target != h.flash_addr) {
-        error = kpod_relocate(stage, file->size, (uint32_t)(uintptr_t)target);
+        error = kpod_relocate(stage, file_size, (uint32_t)(uintptr_t)target);
     }
     if (error == NULL) {
         limits = (kpod_limits_t){(uint32_t)(uintptr_t)target, room, (uint32_t)(uintptr_t)ram,

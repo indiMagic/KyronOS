@@ -2,6 +2,13 @@
 
 Version 1. Every native Pod follows this layout. One Pod runs at a time.
 
+## Signature
+
+A `.kpod` file is the image, its relocation table, then 68 bytes: the text `SIG1` and an ECDSA
+P-256 signature (r, then s, 32 bytes each) of the SHA-256 of everything before. The Menu checks it
+first and refuses the file if it is missing or wrong. It is not copied to flash, and a Pod already
+in flash is not checked again when it starts.
+
 ## Areas of a Pod
 
 | Area | Where (STM32H747I-DISCO) | Size | Pod may | Lifetime |

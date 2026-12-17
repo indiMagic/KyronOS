@@ -1,5 +1,5 @@
 /* Host test: the Menu screen with a FAT16 card, install, checks and uninstall.
- * gcc -std=c11 -Ikernel/include -Ikernel -Ikernel/services/graphics -Ikernel/services/storage -Ikernel/services/manage
+ * gcc -std=c11 -Ikernel/include -Ikernel -Ikernel/services/graphics -Ikernel/services/storage -Ikernel/services/manage -Ikernel/services/sign
  *     tests/test_manage.c kernel/services/manage/manage.c kernel/services/storage/fat.c kernel/pod_image.c
  *     kernel/services/graphics/graphics.c kernel/services/graphics/font/inter.c -o test && ./test */
 #include <assert.h>
@@ -12,6 +12,7 @@
 #include "embrin/pod.h"
 #include "embrin/port.h"
 #include "manage.h"
+#include "sign.h"
 
 #define PLACE 0x8000U
 #define PLACES 4U
@@ -25,6 +26,15 @@ static uint8_t store[PLACES][PLACE];
 static uint8_t stage[PLACE * 2];
 static uint16_t memory[800 * 480];
 static int written = -1, erased = -1;
+
+/* The real check is tested in test_sign.c. */
+static const char *bad_signature;
+const char *kpod_verify(const uint8_t *file, uint32_t file_size, uint32_t *signed_size)
+{
+    (void)file;
+    *signed_size = file_size;
+    return bad_signature;
+}
 
 /* ---- fake port ---- */
 uint16_t *port_display_buffer(uint16_t *w, uint16_t *h) { *w = 800; *h = 480; return memory; }
@@ -185,8 +195,16 @@ int main(void)
     assert(manage_tap(400, 430)); /* OK on the reason */
     assert(written == -1);
 
-    /* The same file, intact, is installed in the place it was built for. */
     cluster_at(3)[200] ^= 1;
+
+    /* A file with a wrong signature is refused, however good its contents. */
+    bad_signature = "signature does not match";
+    assert(manage_tap(400, 70));  /* Game.kpod */
+    assert(manage_tap(400, 430)); /* OK on the reason */
+    assert(written == -1);
+    bad_signature = NULL;
+
+    /* The same file, intact, is installed in the place it was built for. */
     assert(manage_tap(400, 70));  /* Game.kpod */
     manage_draw();
     assert(written == -1);

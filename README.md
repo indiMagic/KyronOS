@@ -85,6 +85,15 @@ palette in `user/sdk/gfx/pg.h`.
 `kernel/` (with `services/` and `include/embrin/` inside it) holds no hardware code. `hardware/stm32h747-disco/` holds the
 drivers. `user/` holds the apps (`pods/`), the SDK (`sdk/`) and built files (`kpod/`). `tools/` and `tests/` run on the PC.
 
+## Signed apps
+
+The Menu installs a `.kpod` file only if it carries your signature (ECDSA P-256). Run
+`python tools/kpod-sign.py keygen` once (needs the Python package `cryptography`): it keeps the
+private key in `~/.embrinos/signing-key.pem`, outside the project, and writes the public key into
+the kernel. Every Pod build then signs its file. Back the private key up, and never commit it.
+To sign an existing file: `python tools/kpod-sign.py sign app.kpod`. `install-pod.ps1`, which
+writes through the debugger, does not check signatures.
+
 ## Installing and removing apps on the board
 
 Tap **Menu** at the top right of Home. Uninstall removes an app. Install opens a FAT32 SD card, or a FAT32 USB drive on the micro-AB connector CN1 (with an OTG adapter), and installs a `.kpod` file from any folder, after checking it. The USB code is ST's USB Host library (`hardware/stm32h747-disco/vendor/usbh`, licence SLA0044).

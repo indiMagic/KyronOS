@@ -52,14 +52,14 @@ The full specification is `docs/KyronOS_SRS.pdf` (KY-SRS-001 v2.0). Requirement 
 5. **Commit messages start with the requirement IDs**, e.g. `CFG-04: two-copy config storage`.
 6. **You cannot see the hardware.** Ask for UART logs, screen descriptions or photos when behaviour on a board matters, and add clear log lines to help with that.
 7. **Prefer small, readable C (C11).** Use no dynamic allocation in interrupt handlers. Every public function in `kernel/include/embrin/` gets a one-line comment.
-8. **Do not add third-party libraries** beyond FreeRTOS, WAMR, LittleFS and the ST USB Host library (STM32 port only) without asking.
+8. **Do not add third-party libraries** beyond FreeRTOS, WAMR, LittleFS, micro-ecc (Pod signatures) and the ST USB Host library (STM32 port only) without asking.
 
 ## Repository layout
 
 ```
 hardware/<board>/  all device drivers, pin map, CPU hooks, linker files, vendor SDK, board scripts
 kernel/            identical core (no vendor headers)
-  services/        home, manage (the Menu), graphics, storage, kgate
+  services/        home, manage (the Menu), graphics, storage, kgate, sign
   include/embrin/   driver interface + KGate API + Pod header
 user/              everything written on top of the OS
   pods/            apps
@@ -82,7 +82,8 @@ Fill these in as the build is created and keep them up to date:
 - STM32 load and run from RAM: `hardware/stm32h747-disco/run-ram.ps1`; serial log: `monitor.ps1`. Do not write flash or option bytes without asking: the board has existing firmware in both banks.
 - STM32 start at power-up: `hardware/stm32h747-disco/flash.ps1` writes EmbrinOS to `0x081C0000` and sets BOOT_CM7_ADD0 there and BCM4=0 (`-Undo` restores `0x08000000` and BCM4=1).
 - ESP32-S3 build, flash and monitor: _TBD (`idf.py` in `hardware/esp32s3-lcd43`)_
-- Host tests: `python -m unittest discover tests`, and compile and run `tests/test_pod_image.c` and `tests/test_graphics.c` (commands at the top of each file)
+- Host tests: `python -m unittest discover tests`, and compile and run `tests/test_pod_image.c`, `tests/test_graphics.c` and `tests/test_sign.c` (commands at the top of each file)
+- Pod signing: `python tools/kpod-sign.py keygen` once; Pod builds then sign automatically. The private key is `~/.embrinos/signing-key.pem`; never put it in the repository. The Menu installs only signed files.
 - Build and install Pods into QSPI flash: `hardware/stm32h747-disco/install-pod.ps1 [-Pods hello]`. It only writes flash blocks that are blank or hold the Pod being replaced; the last 256 KB of the QSPI flash is never written.
 
 ## Current milestone

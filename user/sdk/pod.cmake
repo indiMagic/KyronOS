@@ -55,6 +55,7 @@ function(embrin_add_pod target)
     add_custom_command(TARGET ${target} POST_BUILD
         COMMAND ${CMAKE_OBJCOPY} -O binary $<TARGET_FILE:${target}> ${target}.bin
         COMMAND ${Python3_EXECUTABLE} ${EMBRIN_ROOT}/tools/kpod-pack.py ${target}.bin ${target}.kpod $<TARGET_FILE:${target}>
+        COMMAND ${Python3_EXECUTABLE} ${EMBRIN_ROOT}/tools/kpod-sign.py sign ${target}.kpod
         COMMAND ${CMAKE_COMMAND} -E make_directory ${EMBRIN_ROOT}/user/kpod
         COMMAND ${CMAKE_COMMAND} -E copy ${target}.kpod ${EMBRIN_ROOT}/user/kpod/${target}.kpod
         VERBATIM)

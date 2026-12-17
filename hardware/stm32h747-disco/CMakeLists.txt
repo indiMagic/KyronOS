@@ -35,6 +35,10 @@ add_executable(embrinos
     vendor/hal/src/stm32h7xx_ll_usb.c
     ../../kernel/services/storage/fat.c
     ../../kernel/services/manage/manage.c
+    ../../kernel/services/sign/sign.c
+    ../../kernel/services/sign/sha256.c
+    ../../kernel/services/sign/pubkey.c
+    ../../third_party/micro-ecc/uECC.c
     vendor/bsp/STM32H747I-DISCO/stm32h747i_discovery_sd.c
     vendor/hal/src/stm32h7xx_hal_sd.c
     vendor/hal/src/stm32h7xx_hal_sd_ex.c
@@ -99,6 +103,8 @@ target_include_directories(embrinos PRIVATE
     ../../kernel/services/home
     ../../kernel/services/storage
     ../../kernel/services/manage
+    ../../kernel/services/sign
+    ../../third_party/micro-ecc
     ../../third_party/FreeRTOS/include
     ../../third_party/FreeRTOS/portable/GCC/ARM_CM7/r0p1
 )
@@ -119,6 +125,11 @@ target_compile_definitions(embrinos PRIVATE STM32H747xx CORE_CM7 USE_HAL_DRIVER)
 get_target_property(all_sources embrinos SOURCES)
 list(FILTER all_sources INCLUDE REGEX "^vendor/")
 set_source_files_properties(${all_sources} PROPERTIES COMPILE_OPTIONS -w)
+
+# Only P-256 is used, and only to verify. Its warnings are not ours to fix.
+set_source_files_properties(../../third_party/micro-ecc/uECC.c PROPERTIES COMPILE_OPTIONS "-w;-O2")
+target_compile_definitions(embrinos PRIVATE uECC_SUPPORTS_secp160r1=0 uECC_SUPPORTS_secp192r1=0
+    uECC_SUPPORTS_secp224r1=0 uECC_SUPPORTS_secp256k1=0 uECC_SUPPORT_COMPRESSED_POINT=0)
 
 set(CPU_FLAGS -mcpu=cortex-m7 -mthumb -mfpu=fpv5-d16 -mfloat-abi=hard)
 target_compile_options(embrinos PRIVATE
