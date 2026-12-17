@@ -5,23 +5,36 @@
       "label": "STM32: configure",
       "type": "shell",
       "command": "cmake --preset debug",
-      "options": { "cwd": "${workspaceFolder}/ports/stm32h747-disco" },
+      "options": {
+        "cwd": "${workspaceFolder}/ports/stm32h747-disco"
+      },
       "problemMatcher": []
     },
     {
       "label": "STM32: build",
       "type": "shell",
       "command": "cmake --build --preset debug",
-      "options": { "cwd": "${workspaceFolder}/ports/stm32h747-disco" },
+      "options": {
+        "cwd": "${workspaceFolder}/ports/stm32h747-disco"
+      },
       "dependsOn": "STM32: configure",
-      "group": { "kind": "build", "isDefault": true },
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
       "problemMatcher": "$gcc"
     },
     {
       "label": "STM32: load into RAM and run",
       "type": "process",
       "command": "powershell",
-      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/ports/stm32h747-disco/run-ram.ps1"],
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/ports/stm32h747-disco/run-ram.ps1"
+      ],
       "dependsOn": "STM32: build",
       "problemMatcher": []
     },
@@ -29,9 +42,31 @@
       "label": "STM32: serial log",
       "type": "process",
       "command": "powershell",
-      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/ports/stm32h747-disco/monitor.ps1"],
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/ports/stm32h747-disco/monitor.ps1"
+      ],
       "isBackground": true,
       "problemMatcher": []
+    },
+    {
+      "label": "Pod: build hello",
+      "type": "shell",
+      "command": "cmake --preset release; if ($?) { cmake --build --preset release }",
+      "options": {
+        "cwd": "${workspaceFolder}/pods/hello",
+        "shell": {
+          "executable": "powershell.exe",
+          "args": [
+            "-NoProfile",
+            "-Command"
+          ]
+        }
+      },
+      "problemMatcher": "$gcc"
     }
   ]
 }
