@@ -80,7 +80,7 @@ bool port_touch(uint16_t *x, uint16_t *y)
     down = pressed;
     if (is_new) {
         *x = (uint16_t)state.TouchX;
-        *y = (uint16_t)state.TouchY;
+        *y = (uint16_t)(HEIGHT - 1U - state.TouchY); /* the controller counts from the bottom */
     }
     return is_new;
 }
