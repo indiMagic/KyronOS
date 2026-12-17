@@ -30,6 +30,16 @@ typedef struct {
     int x, y;
 } pg_touch_t;
 
+/* A picture with up to 256 colours, made by tools/image2c.py. Declared const, it stays in flash. */
+typedef struct {
+    uint16_t width, height;
+    const uint16_t *palette; /* RGB565 */
+    const uint8_t *pixels;   /* one palette index each, row by row */
+} pg_image_t;
+
+/* Copies a picture into the frame with its top left corner at (x, y), each pixel scale wide. */
+void pg_image(int x, int y, const pg_image_t *image, int scale);
+
 void pg_rect(int x, int y, int w, int h, uint16_t color);
 /* Vertical gradient over the whole frame. */
 void pg_background(uint16_t top, uint16_t bottom);

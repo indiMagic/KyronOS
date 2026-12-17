@@ -41,6 +41,20 @@ static uint16_t mix_colors(uint16_t a, uint16_t b, int t, int of)
     return (uint16_t)((r << 11) | (g << 5) | bl);
 }
 
+void pg_image(int x, int y, const pg_image_t *image, int scale)
+{
+    if (scale < 1) {
+        return;
+    }
+    for (int row = y < 0 ? -y : 0; row < image->height * scale && y + row < PG_H; row++) {
+        const uint8_t *from = &image->pixels[(row / scale) * image->width];
+        uint16_t *to = &frame[(y + row) * PG_W];
+        for (int col = x < 0 ? -x : 0; col < image->width * scale && x + col < PG_W; col++) {
+            to[x + col] = image->palette[from[col / scale]];
+        }
+    }
+}
+
 void pg_rect(int x, int y, int w, int h, uint16_t color)
 {
     int x1 = x + w > PG_W ? PG_W : x + w;

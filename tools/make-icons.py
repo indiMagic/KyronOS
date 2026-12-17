@@ -108,9 +108,16 @@ def controls(d):
     d.ellipse([142, 142, 242, 242], fill=WHITE)
 
 
+def photos(d):
+    d.ellipse([226, 84, 296, 154], fill=YELLOW)
+    d.polygon([(40, 300), (150, 150), (260, 300)], fill=GREEN)
+    d.polygon([(160, 300), (260, 190), (344, 300)], fill=BLUE)
+
+
 for name, background, draw in (
         ('calculator', BLACK, calculator), ('bricks', CARD, bricks), ('trail', BLACK, trail),
         ('paint', WHITE, paint), ('stopwatch', BLACK, stopwatch), ('tictac', CARD, tictac),
         ('memory', BLUE, memory), ('stars', BLACK, stars), ('sound', CARD, sound),
-        ('chip', (174, 174, 178), chip), ('controls', (99, 99, 102), controls)):
+        ('chip', (174, 174, 178), chip), ('controls', (99, 99, 102), controls),
+        ('photos', WHITE, photos)):
     icon(name, background, draw)
