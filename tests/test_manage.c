@@ -230,6 +230,36 @@ int main(void)
     assert(moved.entry == ((moved.flash_addr + 100) | 1U));
     manage_tap(400, 430);
     assert(!manage_tap(40, 20)); /* the message led to the menu; Close */
+
+    /* A list longer than the screen is dragged to reach its end. */
+    for (int i = 0; i < 11; i++) { /* folders, to push the last file off the screen */
+        char short_name[12];
+        snprintf(short_name, sizeof short_name, "DIR%02d      ", i);
+        entry(cluster_at(2) + 96 + 32 * i, short_name, 0x10, 2, 0);
+    }
+    long_entry(cluster_at(2) + 448, "Last.kpod");
+    entry(cluster_at(2) + 480, "LAST~1  KPO", 0x20, 3, IMAGE + 16);
+    memset(store, 0xFF, sizeof store);
+    make_pod(cluster_at(3), 1, "Last");
+    memcpy(cluster_at(3) + IMAGE, head, sizeof head);
+    memcpy(cluster_at(3) + IMAGE + sizeof head, offsets, sizeof offsets);
+    written = -1;
+    manage_open();
+    manage_touch(true, 760, 20); /* the finger that opened the Menu does nothing */
+    manage_touch(false, 760, 20);
+    assert(manage_tap(400, 70));  /* Install */
+    assert(manage_tap(400, 70));  /* SD card */
+    assert(manage_tap(400, 70));  /* apps */
+    manage_touch(true, 400, 400); /* drag up, from a row, which must not open it */
+    manage_touch(true, 400, 60);
+    for (int i = 0; i < 100; i++) {
+        manage_touch(false, 400, 60);
+        manage_draw();
+    }
+    manage_touch(true, 400, 440); /* the last row, now at the bottom */
+    manage_touch(false, 400, 440);
+    assert(manage_tap(550, 430)); /* Install */
+    assert(written >= 0 && strcmp((const char *)store[written] + offsetof(kpod_header_t, name), "Last") == 0);
     puts("manage: all tests passed");
     return 0;
 }

@@ -7,7 +7,10 @@
 
 /* Shows the menu. */
 void manage_open(void);
-/* Handles a touch; returns false when the user leaves the menu. */
+/* Follows the finger: call often with its state. Lists scroll when dragged. Returns false when
+ * the user leaves the menu. */
+bool manage_touch(bool down, int x, int y);
+/* Acts as a tap at x, y; returns false when the user leaves the menu. */
 bool manage_tap(int x, int y);
 /* Draws the screen if it changed. */
 void manage_draw(void);

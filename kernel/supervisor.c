@@ -320,7 +320,8 @@ static void run_manage(void)
     port_log("Menu opened");
     manage_open();
     for (;;) {
-        if (input_poll() && !manage_tap(touch.x, touch.y)) {
+        (void)input_poll();
+        if (!manage_touch(touch.down, touch.x, touch.y)) {
             break;
         }
         manage_draw();

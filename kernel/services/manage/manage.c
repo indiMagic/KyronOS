@@ -15,7 +15,7 @@
 #define BAR_H 48
 #define ROW_TOP 58
 #define ROW_H 56
-#define ROWS 6
+#define DRAG_MIN 12 /* a finger that moves further than this scrolls instead of tapping */
 #define BUTTON_Y 410
 #define BUTTON_H 56
 #define DEPTH 8
@@ -23,6 +23,7 @@
 #define MAX_BLOCKS 256U /* flash blocks of the Pod area */
 #define MAX_ITEMS 500U /* items of one folder that are looked at */
 #define MAX_PLACES 64U /* Pods listed for removal */
+#define MAX_SHOWN 128 /* folders and files listed in one folder */
 
 #define PAPER GFX_RGB(236, 236, 240)
 #define CARD  GFX_RGB(255, 255, 255)
@@ -36,8 +37,13 @@ typedef enum { MENU, REMOVE_LIST, REMOVE_ASK, SOURCES, BROWSE, INSTALL_ASK, MESS
 
 static screen_t screen, after; /* "after" follows a message */
 static bool dirty;
-static int list_page;
-static bool more; /* the list has another page */
+/* How far each list is scrolled, in pixels. */
+static int remove_scroll, browse_scroll;
+/* The finger on a list: where it went down, whether it has moved, and the speed it left. */
+static struct {
+    bool down, tracking, dragged;
+    int x, y, last, speed;
+} finger;
 
 static uint32_t places[MAX_PLACES], place_count;
 static bool free_block[MAX_BLOCKS];       /* blank and not kept by any Pod */
@@ -49,7 +55,7 @@ static fat_t fat;
 static uint32_t media;
 static uint32_t folder[DEPTH];
 static int depth;
-static fat_entry_t shown[ROWS];
+static fat_entry_t shown[MAX_SHOWN];
 static int shown_count;
 
 static uint32_t image_size;
@@ -231,26 +237,18 @@ static bool is_kpod(const char *name)
     return true;
 }
 
-/* Reads the folders and .kpod files of the current page. */
+/* Reads the folders and .kpod files of the current folder. */
 static void list_folder(void)
 {
     fat_entry_t entry;
-    int skip = list_page * ROWS;
 
     shown_count = 0;
-    more = false;
-    for (uint32_t i = 0; i < MAX_ITEMS && fat_entry(&fat, folder[depth], i, &entry); i++) {
+    for (uint32_t i = 0; i < MAX_ITEMS && shown_count < MAX_SHOWN &&
+                         fat_entry(&fat, folder[depth], i, &entry); i++) {
         if (!entry.is_dir && !is_kpod(entry.name)) {
             continue;
         }
-        if (skip > 0) {
-            skip--;
-        } else if (shown_count < ROWS) {
-            shown[shown_count++] = entry;
-        } else {
-            more = true;
-            break;
-        }
+        shown[shown_count++] = entry;
     }
 }
 
@@ -261,8 +259,7 @@ static void draw(void);
 static void show(screen_t next)
 {
     screen = next;
-    list_page = 0;
-    more = false;
+    finger.speed = 0;
     dirty = true;
     if (next == MENU) {
         find_room();
@@ -291,6 +288,7 @@ static void open_source(uint32_t index)
     }
     depth = 0;
     folder[0] = FAT_ROOT;
+    browse_scroll = 0;
     show(BROWSE);
     list_folder();
 }
@@ -420,14 +418,70 @@ static void centred(int cx, int y, const char *s, uint16_t color, int large)
     text(cx - gfx_text_width(s, (int)strlen(s), large) / 2, y, s, color, large);
 }
 
-static void row(int index, const char *label, const char *right, uint16_t right_color)
+/* The part of the screen a list scrolls in. */
+static gfx_rect_t list_area(void)
 {
     const gfx_rect_t all = gfx_screen();
-    const int y = ROW_TOP + index * ROW_H;
+    return (gfx_rect_t){0, BAR_H, all.w, all.h - BAR_H};
+}
 
-    gfx_fill(all, (gfx_rect_t){16, y, all.w - 32, ROW_H - 4}, CARD);
-    text(32, y + 13, label, INK, 1);
-    text(all.w - 40 - gfx_text_width(right, (int)strlen(right), 0), y + 16, right, right_color, 0);
+static int *list_scroll(void)
+{
+    return screen == REMOVE_LIST ? &remove_scroll : &browse_scroll;
+}
+
+static int list_count(void)
+{
+    return screen == REMOVE_LIST ? (int)place_count : shown_count;
+}
+
+/* The furthest the list can move: the last row ends just above the bottom edge. */
+static int list_end(void)
+{
+    const int end = ROW_TOP - BAR_H + list_count() * ROW_H + 8 - list_area().h;
+    return end > 0 ? end : 0;
+}
+
+static void scroll_by(int pixels)
+{
+    int *scroll = list_scroll();
+    int to = *scroll + pixels;
+
+    if (to >= list_end() || to <= 0) {
+        to = to <= 0 ? 0 : list_end();
+        finger.speed = 0;
+    }
+    dirty = dirty || to != *scroll;
+    *scroll = to;
+}
+
+static void row(int index, const char *label, const char *right, uint16_t right_color)
+{
+    const gfx_rect_t area = list_area();
+    const bool list = screen == REMOVE_LIST || screen == BROWSE;
+    const int y = ROW_TOP + index * ROW_H - (list ? *list_scroll() : 0);
+
+    if (y + ROW_H <= area.y || y >= area.y + area.h) {
+        return;
+    }
+    gfx_fill(area, (gfx_rect_t){16, y, area.w - 32, ROW_H - 4}, CARD);
+    gfx_text(area, 32, y + 13, label, (int)strlen(label), INK, 1);
+    gfx_text(area, area.w - 40 - gfx_text_width(right, (int)strlen(right), 0), y + 16, right,
+             (int)strlen(right), right_color, 0);
+}
+
+/* A thin bar at the right shows where in a longer list the screen is. */
+static void scroll_bar(void)
+{
+    const gfx_rect_t area = list_area();
+    const int end = list_end();
+
+    if (end == 0) {
+        return;
+    }
+    const int length = area.h * area.h / (area.h + end);
+    const int top = area.y + (area.h - length) * *list_scroll() / end;
+    gfx_fill(area, (gfx_rect_t){area.w - 9, top + 2, 5, length - 4}, GREY);
 }
 
 static void button(int x, const char *label, uint16_t color)
@@ -470,19 +524,20 @@ static void draw(void)
         break;
     case REMOVE_LIST: {
         char name[KPOD_NAME_LEN];
-        for (int i = 0; i < ROWS && list_page * ROWS + i < (int)place_count; i++) {
-            if (pod_name(places[list_page * ROWS + i], name)) {
+        scroll_by(0); /* the list may have become shorter */
+        for (int i = 0; i < (int)place_count; i++) {
+            if (pod_name(places[i], name)) {
                 row(i, name, "Remove", RED);
             }
         }
-        more = (list_page + 1) * ROWS < (int)place_count;
+        scroll_bar();
         if (place_count == 0) {
             centred(all.w / 2, 200, "No apps installed", GREY, 1);
         }
         break;
     }
     case SOURCES:
-        for (uint32_t i = 0; i < port_media_count() && i < ROWS; i++) {
+        for (uint32_t i = 0; i < port_media_count(); i++) {
             row((int)i, port_media_name(i), "Open", BLUE);
         }
         break;
@@ -490,6 +545,7 @@ static void draw(void)
         for (int i = 0; i < shown_count; i++) {
             row(i, shown[i].name, shown[i].is_dir ? "Folder" : "Pod", shown[i].is_dir ? GREY : BLUE);
         }
+        scroll_bar();
         if (shown_count == 0) {
             centred(all.w / 2, 200, "No folders or .kpod files here", GREY, 1);
         }
@@ -508,15 +564,17 @@ static void draw(void)
         button(280, "OK", BLUE);
         break;
     }
-    if ((screen == REMOVE_LIST || screen == BROWSE) && (more || list_page > 0)) {
-        button(280, more ? "Next page" : "First page", BLUE);
-    }
     gfx_present();
 }
 
 void manage_draw(void) { draw(); }
 
-void manage_open(void) { show(MENU); }
+void manage_open(void)
+{
+    memset(&finger, 0, sizeof finger);
+    finger.down = true; /* the touch that opened the Menu is not one of its own */
+    show(MENU);
+}
 
 /* Returns from a message, or after "Back". */
 static void go(screen_t to)
@@ -535,7 +593,9 @@ static void go(screen_t to)
 bool manage_tap(int x, int y)
 {
     const int width = gfx_screen().w;
-    const int item = y >= ROW_TOP && y < ROW_TOP + ROWS * ROW_H ? (y - ROW_TOP) / ROW_H : -1;
+    const bool list = screen == REMOVE_LIST || screen == BROWSE;
+    const int down = y - ROW_TOP + (list ? *list_scroll() : 0);
+    const int item = y >= BAR_H && down >= 0 ? down / ROW_H : -1;
     const bool buttons = y >= BUTTON_Y && y < BUTTON_Y + BUTTON_H;
 
     if (screen != MESSAGE && y < BAR_H && x < 140) {
@@ -552,6 +612,7 @@ bool manage_tap(int x, int y)
         case BROWSE:
             if (depth > 0) {
                 depth--;
+                browse_scroll = 0;
                 go(BROWSE);
             } else {
                 go(SOURCES);
@@ -563,28 +624,19 @@ bool manage_tap(int x, int y)
         }
         return true;
     }
-    if ((screen == REMOVE_LIST || screen == BROWSE) && (more || list_page > 0) && buttons &&
-        x >= 280 && x < 520) {
-        list_page = more ? list_page + 1 : 0;
-        dirty = true;
-        if (screen == BROWSE) {
-            list_folder();
-        }
-        return true;
-    }
     switch (screen) {
     case MENU:
         if (item == 0) {
             go(SOURCES);
         } else if (item == 1) {
+            remove_scroll = 0;
             go(REMOVE_LIST);
         }
         break;
     case REMOVE_LIST: {
-        const int i = item < 0 ? -1 : list_page * ROWS + item;
         char name[KPOD_NAME_LEN];
-        if (i >= 0 && i < (int)place_count && pod_name(places[i], name)) {
-            chosen = places[i];
+        if (item >= 0 && item < (int)place_count && pod_name(places[item], name)) {
+            chosen = places[item];
             snprintf(line1, sizeof line1, "Remove %.31s?", name);
             snprintf(line2, sizeof line2, "You can install it again from its .kpod file.");
             show(REMOVE_ASK);
@@ -603,6 +655,7 @@ bool manage_tap(int x, int y)
                 open_file(&entry);
             } else if (depth + 1 < DEPTH) {
                 folder[++depth] = entry.cluster;
+                browse_scroll = 0;
                 go(BROWSE);
             }
         }
@@ -626,4 +679,40 @@ bool manage_tap(int x, int y)
         break;
     }
     return width > 0;
+}
+
+bool manage_touch(bool down, int x, int y)
+{
+    const bool list = screen == REMOVE_LIST || screen == BROWSE;
+    const bool was = finger.down;
+    bool stay = true;
+
+    finger.down = down;
+    if (down && !was) {
+        const bool moving = finger.speed != 0; /* this touch only stops the list */
+        finger.speed = 0;
+        finger.tracking = list && y >= BAR_H;
+        finger.dragged = moving;
+        finger.x = x;
+        finger.y = finger.last = y;
+        if (!finger.tracking) {
+            stay = manage_tap(x, y); /* buttons and the title bar act at once */
+        }
+    } else if (down && finger.tracking) {
+        finger.dragged = finger.dragged || y - finger.y > DRAG_MIN || finger.y - y > DRAG_MIN;
+        if (finger.dragged) {
+            finger.speed = finger.last - y;
+            scroll_by(finger.speed);
+            finger.last = y;
+        }
+    } else if (!down && finger.tracking) {
+        finger.tracking = false;
+        if (!finger.dragged) {
+            stay = manage_tap(finger.x, finger.y); /* a list row acts when the finger lifts */
+        }
+    } else if (!down && list && finger.speed != 0) {
+        scroll_by(finger.speed);
+        finger.speed -= finger.speed / 10 + (finger.speed > 0 ? 1 : finger.speed < 0 ? -1 : 0);
+    }
+    return stay;
 }
