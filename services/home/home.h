@@ -7,7 +7,7 @@
 #include "graphics.h"
 #include "kyron/pod.h"
 
-#define HOME_MAX_ICONS 8
+#define HOME_MAX_ICONS 12
 #define HOME_BAR_HEIGHT 48
 
 /* Draws Home; names[i] is NULL for an empty place, icons[i] is that Pod's KPOD_ICON_SIDE

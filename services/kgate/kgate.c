@@ -92,6 +92,22 @@ static int32_t pod_blit(const kgate_pod_t *pod, uint32_t ptr)
     return 0;
 }
 
+/* The kernel writes a sensor's structure into the Pod's RAM, nowhere else (GATE-04). */
+static int32_t pod_sensor(const kgate_pod_t *pod, uint32_t id, uint32_t ptr)
+{
+    static const uint32_t sizes[] = {
+        [KG_SENSOR_SOUND] = sizeof(kg_sound_t),
+        [KG_SENSOR_CHIP] = sizeof(kg_chip_t),
+        [KG_SENSOR_CONTROLS] = sizeof(kg_controls_t),
+    };
+
+    if (id >= sizeof sizes / sizeof sizes[0] || (ptr & 3U) != 0 ||
+        !kpod_range_ok(ptr, sizes[id], (uint32_t)(uintptr_t)pod->ram, pod->ram_size)) {
+        return -1;
+    }
+    return port_sensor_read(id, (void *)(uintptr_t)ptr) ? 0 : -1;
+}
+
 kgate_action_t kgate_call(const kgate_pod_t *pod, uint32_t number, uint32_t a0, uint32_t a1,
                           uint32_t *result, uint32_t *sleep_ms)
 {
@@ -125,6 +141,9 @@ kgate_action_t kgate_call(const kgate_pod_t *pod, uint32_t number, uint32_t a0, 
         return KGATE_DONE;
     case KG_CALL_TOUCH:
         *result = *pod->touch;
+        return KGATE_DONE;
+    case KG_CALL_SENSOR:
+        *result = (uint32_t)pod_sensor(pod, a0, a1);
         return KGATE_DONE;
     case KG_CALL_EXIT:
         snprintf(line, sizeof line, "Pod '%s' exited with code %ld", pod->name, (long)(int32_t)a0);

@@ -33,5 +33,9 @@ uint8_t *port_pod_store(uint32_t index, uint32_t *size);
 uint32_t port_pod_protect(const void *code, uint32_t code_size, uint32_t ram_size);
 /* True while the screen is touched, with the position. */
 bool port_touch_state(uint16_t *x, uint16_t *y);
+/* Fills the structure of a KG_SENSOR_, starting its driver if needed; false if not available. */
+bool port_sensor_read(uint32_t id, void *out);
+/* Shuts down every sensor that was started. */
+void port_sensors_stop(void);
 
 #endif

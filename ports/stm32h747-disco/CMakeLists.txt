@@ -41,6 +41,13 @@ add_executable(kyronos
     vendor/hal/src/stm32h7xx_hal_ltdc_ex.c
     vendor/hal/src/stm32h7xx_hal_dsi.c
     vendor/hal/src/stm32h7xx_hal_dma2d.c
+    src/sensors.c
+    vendor/hal/src/stm32h7xx_hal_dma.c
+    vendor/hal/src/stm32h7xx_hal_dma_ex.c
+    vendor/hal/src/stm32h7xx_hal_adc.c
+    vendor/hal/src/stm32h7xx_hal_adc_ex.c
+    vendor/hal/src/stm32h7xx_hal_sai.c
+    vendor/hal/src/stm32h7xx_hal_sai_ex.c
     vendor/hal/src/stm32h7xx_hal_i2c.c
     vendor/hal/src/stm32h7xx_hal_i2c_ex.c
     ../../third_party/FreeRTOS/tasks.c

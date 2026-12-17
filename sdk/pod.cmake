@@ -1,5 +1,5 @@
 # Builds a native Pod:
-#   kyron_add_pod(<target> NAME <text> PLACE <0-7> ICON <png> SOURCES <files...>
+#   kyron_add_pod(<target> NAME <text> PLACE <0-15> ICON <png> SOURCES <files...>
 #                 [STACK <bytes>] [HEAP <bytes>])
 # Writes <target>.kpod. PLACE is where in external flash the Pod is stored and linked for.
 set(KYRON_ROOT ${CMAKE_CURRENT_LIST_DIR}/..)

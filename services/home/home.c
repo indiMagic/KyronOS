@@ -3,6 +3,7 @@
 #include <string.h>
 
 #define COLUMNS 4
+#define ROWS 3
 #define ICON KPOD_ICON_SIDE
 #define BUTTON_W 120
 
@@ -23,7 +24,7 @@ static gfx_rect_t cell(int index)
     gfx_size(&width, &height);
     gfx_rect_t r;
     r.w = width / COLUMNS;
-    r.h = (height - HOME_BAR_HEIGHT - 40) / 2;
+    r.h = (height - HOME_BAR_HEIGHT - 40) / ROWS;
     r.x = (index % COLUMNS) * r.w;
     r.y = HOME_BAR_HEIGHT + (index / COLUMNS) * r.h;
     return r;
@@ -50,9 +51,9 @@ void home_draw(const char *const names[HOME_MAX_ICONS],
         }
         shown++;
         gfx_rect_t c = cell(i);
-        gfx_rect_t icon = {c.x + (c.w - ICON) / 2, c.y + 30, ICON, ICON};
+        gfx_rect_t icon = {c.x + (c.w - ICON) / 2, c.y + 6, ICON, ICON};
         gfx_image(icon.x, icon.y, ICON, ICON, icons[i]);
-        centred(c.x + c.w / 2, icon.y + ICON + 8, names[i], WHITE, 0);
+        centred(c.x + c.w / 2, icon.y + ICON + 4, names[i], WHITE, 0);
     }
     if (shown == 0) {
         centred(screen.w / 2, screen.h / 2, "No Pods stored", GREY, 1);

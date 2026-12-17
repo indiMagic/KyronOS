@@ -4,4 +4,4 @@ set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 
 include(${CMAKE_CURRENT_SOURCE_DIR}/../../sdk/pod.cmake)
-kyron_add_pod(overflow NAME "Overflow" PLACE 7 ICON icon.png SOURCES src/main.c)
+kyron_add_pod(overflow NAME "Overflow" PLACE 15 ICON icon.png SOURCES src/main.c)

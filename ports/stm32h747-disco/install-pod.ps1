@@ -1,13 +1,13 @@
 # Builds Pods and writes them into their places in external QSPI flash, where their code runs.
 # This stops whatever runs on the board; start KyronOS again with run-ram.ps1.
 # Internal flash and option bytes are not touched.
-param([string[]]$Pods = @('calculator', 'bricks', 'trail', 'paint', 'stopwatch', 'tictac', 'memory', 'stars'))
+param([string[]]$Pods = @('calculator', 'bricks', 'trail', 'paint', 'stopwatch', 'tictac', 'memory', 'stars', 'sound', 'chip', 'controls'))
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $store = 0x97000000L
-$placeSize = 0x40000L
-$places = 8
+$placeSize = 0x20000L
+$places = 16
 
 $bin = Get-ChildItem "$env:LOCALAPPDATA\stm32cube\bundles\programmer\*\bin\STM32_Programmer_CLI.exe" -ErrorAction SilentlyContinue |
     Sort-Object { [version]($_.Directory.Parent.Name -replace '\+.*') } | Select-Object -Last 1

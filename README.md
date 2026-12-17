@@ -34,10 +34,15 @@ variables and heap use RAM, and that RAM is erased when the Pod ends for any rea
 | 5 | `tictac` (Tic Tac Toe) | Play crosses against the board |
 | 6 | `memory` (Memory Match) | Find the nine pairs of cards |
 | 7 | `stars` (Star Dodge) | Slide to fly between rocks and catch stars |
+| 8 | `sound` (Sound Meter) | Loudness, waveform and frequency bars from the microphone |
+| 9 | `chip` (Chip Monitor) | Processor temperature, supply and backup battery voltage |
+| 10 | `controls` (Control Pad) | Joystick and button, with a reaction test |
 
-`hello`, `badread`, `spin` and `overflow` are test Pods. All eight places are taken by the apps, so a
-test Pod shares places 4 to 7: installing one (`.\install-pod.ps1 -Pods badread` from PowerShell)
-replaces the app in its place until that app is installed again.
+There are 16 places of 128 KB. `hello`, `badread`, `spin` and `overflow` are test Pods in places
+12 to 15 and are not installed by default.
+
+Pods read sensors with `kg_sensor` (KGate 0.4). A sensor driver starts when a Pod first asks and is
+shut down when the Pod ends. There are no permissions yet, so any Pod can use the microphone.
 
 The apps draw with `sdk/gfx/pg.h` (gradients, smooth shapes, own line font): a Pod draws a whole
 frame in its own RAM and hands it to the kernel with one `kg_blit` call.

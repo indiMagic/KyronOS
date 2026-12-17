@@ -118,7 +118,7 @@ uint32_t port_pod_protect(const void *code, uint32_t bytes, uint32_t wanted_ram)
     } else {
         code_addr = (uint32_t)code;
         code_size = bytes;
-        region(MPU_REGION_NUMBER3, code_addr, MPU_REGION_SIZE_256KB, MPU_REGION_PRIV_RO_URO,
+        region(MPU_REGION_NUMBER3, code_addr, MPU_REGION_SIZE_128KB, MPU_REGION_PRIV_RO_URO,
                true, true);
         /* Write-through cached: the Pod renders frames here. */
         region(MPU_REGION_NUMBER4, POD_RAM_ADDR, region_size(wanted_ram, &ram_size),
@@ -138,6 +138,8 @@ void port_sandbox_init(void)
     /* Keep speculative reads off the QSPI window, then open the 128 MB that exist. */
     region(MPU_REGION_NUMBER1, QSPI_ADDR, MPU_REGION_SIZE_256MB, MPU_REGION_NO_ACCESS, false, false);
     region(MPU_REGION_NUMBER2, QSPI_ADDR, MPU_REGION_SIZE_128MB, MPU_REGION_PRIV_RO, false, true);
+    region(MPU_REGION_NUMBER5, SENSOR_RAM_ADDR, MPU_REGION_SIZE_32KB, MPU_REGION_PRIV_RW, false,
+           false); /* DMA writes here */
     HAL_MPU_Enable(MPU_PRIVILEGED_DEFAULT);
     SCB_EnableICache();
     SCB_EnableDCache();

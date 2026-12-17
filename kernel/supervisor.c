@@ -248,6 +248,7 @@ static void run_pod(uint32_t index)
 
     os_task_delete(&pod_task);
     port_pod_task(NULL);
+    port_sensors_stop();
     (void)port_pod_protect(NULL, 0, 0);
     /* Nothing of the Pod's stack, variables or heap outlives it. */
     memset(ram, 0, ram_given);
@@ -263,7 +264,7 @@ static void scan_pods(void)
     uint32_t count = port_pod_store_count();
 
     installed = 0;
-    for (uint32_t i = 0; i < count && i < HOME_MAX_ICONS; i++) {
+    for (uint32_t i = 0; i < count && i < 32U; i++) {
         kpod_header_t h;
         const uint8_t *image;
         const char *error = stored_pod_error(i, &image, &h);
@@ -279,20 +280,27 @@ static void scan_pods(void)
     }
 }
 
+static uint8_t icon_place[HOME_MAX_ICONS]; /* the flash place behind each icon on Home */
+static uint32_t icon_count;
+
 static void show_home(void)
 {
     const char *names[HOME_MAX_ICONS] = {0};
     const uint16_t *icons[HOME_MAX_ICONS] = {0};
 
-    for (uint32_t i = 0; i < HOME_MAX_ICONS; i++) {
+    uint32_t shown = 0;
+    for (uint32_t i = 0; i < 32U && shown < HOME_MAX_ICONS; i++) {
         uint32_t room;
         if (installed & (1U << i)) {
             const uint8_t *image = port_pod_store(i, &room);
             const kpod_header_t *h = (const kpod_header_t *)(const void *)image;
-            names[i] = h->name;
-            icons[i] = (const uint16_t *)(const void *)(image + h->icon_offset);
+            names[shown] = h->name;
+            icons[shown] = (const uint16_t *)(const void *)(image + h->icon_offset);
+            icon_place[shown] = (uint8_t)i;
+            shown++;
         }
     }
+    icon_count = shown;
     home_draw(names, icons, notice[0] != '\0' ? notice : "Tap an icon to start a Pod");
     gfx_present();
 }
@@ -310,8 +318,8 @@ static void supervisor(void *arg)
             snprintf(text, sizeof text, "Touch at %d, %d", touch.x, touch.y);
             port_log(text);
             int icon = home_hit_icon(touch.x, touch.y);
-            if (icon >= 0 && (installed & (1U << icon))) {
-                run_pod((uint32_t)icon);
+            if (icon >= 0 && (uint32_t)icon < icon_count) {
+                run_pod(icon_place[icon]);
                 show_home();
             }
         }

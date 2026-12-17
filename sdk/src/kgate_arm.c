@@ -48,6 +48,11 @@ int32_t kg_draw_text(int x, int y, const char *text, uint32_t len, uint16_t colo
 
 uint32_t kg_touch(void)          { return kg_call(KG_CALL_TOUCH, 0, 0); }
 
+int32_t kg_sensor(uint32_t id, void *out)
+{
+    return (int32_t)kg_call(KG_CALL_SENSOR, id, (uint32_t)out);
+}
+
 int32_t kg_blit(int x, int y, int w, int h, const uint16_t *pixels, int stride)
 {
     const kg_blit_t b = {(int16_t)x, (int16_t)y, (int16_t)w, (int16_t)h, (uint16_t)stride, 0,
