@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.22)
+project(tictac_pod C)
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+
+include(${CMAKE_CURRENT_SOURCE_DIR}/../../sdk/pod.cmake)
+kyron_add_pod(tictac NAME "Tic Tac Toe" PLACE 5 ICON icon.png SOURCES src/main.c)
+target_link_libraries(tictac PRIVATE m)

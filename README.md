@@ -30,9 +30,14 @@ variables and heap use RAM, and that RAM is erased when the Pod ends for any rea
 | 1 | `bricks` (Brick Burst) | Paddle-and-ball game; slide a finger to move the paddle |
 | 2 | `trail` (Neon Trail) | Growing-trail game; tap to the side you want to turn to |
 | 3 | `paint` | Finger painting with colours and brush sizes |
+| 4 | `stopwatch` | Stopwatch with a sweep dial and lap times |
+| 5 | `tictac` (Tic Tac Toe) | Play crosses against the board |
+| 6 | `memory` (Memory Match) | Find the nine pairs of cards |
+| 7 | `stars` (Star Dodge) | Slide to fly between rocks and catch stars |
 
-`hello`, `badread`, `spin` and `overflow` are test Pods (places 4 to 7) and are not installed by
-default; install them with `install-pod.ps1 -Pods badread,spin`.
+`hello`, `badread`, `spin` and `overflow` are test Pods. All eight places are taken by the apps, so a
+test Pod shares places 4 to 7: installing one (`.\install-pod.ps1 -Pods badread` from PowerShell)
+replaces the app in its place until that app is installed again.
 
 The apps draw with `sdk/gfx/pg.h` (gradients, smooth shapes, own line font): a Pod draws a whole
 frame in its own RAM and hands it to the kernel with one `kg_blit` call.
