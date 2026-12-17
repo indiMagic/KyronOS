@@ -118,7 +118,7 @@ svg .b { font-weight: 700; }
   <h2>Sandbox checks that were tried</h2>
   <p>Test Pods that read system memory, loop for ever or overflow their stack were each stopped, with the reason shown on Home. After every kind of exit the Pod's RAM read back as zeros.</p>
   <h2>Not built yet</h2>
-  <p><code>kyron.cfg</code>, pin manager, file system, Settings app, app import and signing, app permissions, WebAssembly apps, updates and the ESP32-S3 board.</p>
+  <p><code>kyron.cfg</code>, pin manager, file system, Settings app, USB import, app signing, app permissions, WebAssembly apps, updates and the ESP32-S3 board.</p>
   <div class="foot"><span>KyronOS Guide</span><span>3</span></div>
 </section>
 
@@ -131,6 +131,7 @@ svg .b { font-weight: 700; }
     <figure><div class="screen"><img src="img/home2.png" alt="Home page 2"></div><figcaption><b>Home, page 2</b>Swipe sideways; the dots show the page.</figcaption></figure>
   </div>
   <ol style="margin-top:5mm">
+    <li><b>Install or uninstall:</b> tap <b>Menu</b> at the top right of Home. Install reads a <code>.kpod</code> file from a FAT32 SD card.</li>
     <li><b>Leave an app:</b> tap <b>Home</b> at the top right. Everything it had in memory is erased.</li>
     <li><b>If an app is stopped:</b> Home shows the reason above the page dots.</li>
     <li><b>Serial log (optional):</b> USB cable, 115200 baud, <code>monitor.ps1</code>.</li>
@@ -308,7 +309,85 @@ int pod_main(void)
 </section>
 
 <section class="page">
-  <div class="kicker">9 &middot; Flashing and recovery</div>
+  <div class="kicker">9 &middot; Device drivers</div>
+  <h1>Using device drivers from a Pod</h1>
+  <p class="lead">A Pod never touches hardware. It asks KyronOS with a system call, and KyronOS runs the driver for it.</p>
+  <svg viewBox="0 0 660 218" role="img" aria-label="A Pod function becomes a system call, KyronOS checks it and calls the driver">
+    <rect class="fg" x="0" y="0" width="200" height="86" rx="10"/><text class="b" x="14" y="26">Your Pod</text><text class="q" x="14" y="48">kg_sensor(id, &amp;value)</text><text class="q" x="14" y="68">runs unprivileged</text>
+    <path class="line" d="M200 43h24"/><path d="M222 38l9 5-9 5z" fill="#6e6e73"/>
+    <rect class="fb" x="232" y="0" width="200" height="86" rx="10"/><text class="b" x="246" y="26">KGate, in KyronOS</text><text class="q" x="246" y="48">checks the call number</text><text class="q" x="246" y="68">and every pointer</text>
+    <path class="line" d="M432 43h24"/><path d="M454 38l9 5-9 5z" fill="#6e6e73"/>
+    <rect class="fo" x="464" y="0" width="196" height="86" rx="10"/><text class="b" x="478" y="26">Driver, in the port</text><text class="q" x="478" y="48">port_sensor_read()</text><text class="q" x="478" y="68">talks to the hardware</text>
+    <rect class="fn" x="0" y="112" width="660" height="104" rx="10"/>
+    <text class="b" x="14" y="138">What the call is underneath</text>
+    <text x="14" y="162" font-size="11.5">SVC instruction number 0x4B &middot; call number in register r12 &middot; arguments in r0 and r1</text>
+    <text x="14" y="182" font-size="11.5">The answer comes back in r0: a value, 0 for success, or a negative number for an error.</text>
+    <text class="q" x="14" y="204">sdk/src/kgate_arm.c does this for you; you only call the C functions.</text>
+  </svg>
+  <h2>Drivers a Pod can use today</h2>
+  <table>
+    <tr><th>Device</th><th>Call</th><th>Through the drawing library</th></tr>
+    <tr><td>Screen</td><td><code>kg_blit</code>, <code>kg_fill_rect</code>, <code>kg_draw_text</code></td><td><code>pg_show</code></td></tr>
+    <tr><td>Touch</td><td><code>kg_touch</code></td><td><code>pg_frame</code></td></tr>
+    <tr><td>Microphone</td><td><code>kg_sensor(KG_SENSOR_SOUND, &amp;s)</code></td><td></td></tr>
+    <tr><td>Chip temperature, voltages</td><td><code>kg_sensor(KG_SENSOR_CHIP, &amp;c)</code></td><td></td></tr>
+    <tr><td>Joystick and button</td><td><code>kg_sensor(KG_SENSOR_CONTROLS, &amp;k)</code></td><td></td></tr>
+    <tr><td>Serial port (output)</td><td><code>kg_log(text, length)</code></td><td></td></tr>
+    <tr><td>Clock</td><td><code>kg_time_ms</code>, <code>kg_sleep_ms</code></td><td></td></tr>
+  </table>
+  <p class="note">No calls yet for flash storage, SD card, USB, network, GPIO pins, UART input, I2C, SPI or CAN.</p>
+  <div class="foot"><span>KyronOS Guide</span><span>10</span></div>
+</section>
+
+<section class="page">
+  <div class="kicker">9 &middot; Device drivers</div>
+  <h1>Example, and adding a new driver</h1>
+  <h2>A Pod that uses the joystick and the log</h2>
+<pre>#include &lt;string.h&gt;
+#include "pg.h"
+
+int pod_main(void)
+{
+    kg_controls_t keys;
+    int x = PG_W / 2;
+
+    for (;;) {
+        (void)pg_frame(30);
+        if (kg_sensor(KG_SENSOR_CONTROLS, &amp;keys) == 0) {   <span class="c">/* 0 = read */</span>
+            if (keys.pressed &amp; KG_CONTROL_LEFT)  x -= 6;
+            if (keys.pressed &amp; KG_CONTROL_RIGHT) x += 6;
+            if (keys.pressed &amp; KG_CONTROL_SELECT) {
+                (void)kg_log("OK pressed", strlen("OK pressed"));
+            }
+        }
+        pg_background(PG_BLACK, PG_BLACK);
+        pg_circle(x, PG_H / 2, 24, PG_BLUE, 255);
+        pg_show();
+    }
+}</pre>
+  <h2>Rules</h2>
+  <ul>
+    <li>Check the result: a call returns a negative number if it fails.</li>
+    <li>Structures you pass must be variables in your Pod's own RAM.</li>
+    <li>A sensor starts on first use and is shut down when the Pod ends.</li>
+    <li>Make a call at least every 5 seconds, or the Pod is stopped.</li>
+  </ul>
+  <h2>Adding a new device (changes KyronOS)</h2>
+  <table>
+    <tr><th>Step</th><th>Where</th><th>What to add</th></tr>
+    <tr><td>1</td><td><code>include/kyron/port.h</code></td><td>A driver function, at the end</td></tr>
+    <tr><td>2</td><td><code>ports/stm32h747-disco/src/</code></td><td>The driver. Start it on first use; stop it when the Pod ends</td></tr>
+    <tr><td>3</td><td><code>include/kyron/kgate.h</code></td><td>A new call number at the end; raise the minor version</td></tr>
+    <tr><td>4</td><td><code>services/kgate/kgate.c</code></td><td>Handle the call and check every pointer and length</td></tr>
+    <tr><td>5</td><td><code>sdk/src/kgate_arm.c</code></td><td>The C function Pods call</td></tr>
+    <tr><td>6</td><td><code>tests/</code>, then the board</td><td>Test good and bad arguments</td></tr>
+  </table>
+  <p>A new sensor needs no new call number: add an id and a structure to <code>kgate.h</code>, its size to <code>pod_sensor</code> in <code>kgate.c</code>, and read it in <code>port_sensor_read</code>. Never renumber or change an existing call: installed Pods depend on it.</p>
+  <div class="foot"><span>KyronOS Guide</span><span>11</span></div>
+</section>
+
+<section class="page">
+  <div class="kicker">10 &middot; Flashing and recovery</div>
   <h1>Build, try, flash, undo</h1>
   <p>Run these from <code>ports/stm32h747-disco</code>.</p>
   <table>
@@ -341,7 +420,7 @@ int pod_main(void)
     <tr><td>&ldquo;Was stopped&rdquo; on Home</td><td>The log shows the fault and address</td></tr>
   </table>
   <p class="note">There are no app permissions or signatures yet, so any installed app can use the microphone.</p>
-  <div class="foot"><span>KyronOS Guide</span><span>10</span></div>
+  <div class="foot"><span>KyronOS Guide</span><span>12</span></div>
 </section>
 
 </body>
