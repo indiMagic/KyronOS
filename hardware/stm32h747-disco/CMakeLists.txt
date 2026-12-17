@@ -35,6 +35,7 @@ add_executable(embrinos
     vendor/hal/src/stm32h7xx_ll_usb.c
     ../../kernel/services/storage/fat.c
     ../../kernel/services/manage/manage.c
+    ../../kernel/services/config/config.c
     ../../kernel/services/sign/sign.c
     ../../kernel/services/sign/sha256.c
     ../../kernel/services/sign/pubkey.c
@@ -63,6 +64,7 @@ add_executable(embrinos
     vendor/hal/src/stm32h7xx_hal_dsi.c
     vendor/hal/src/stm32h7xx_hal_dma2d.c
     src/sensors.c
+    src/io.c
     vendor/hal/src/stm32h7xx_hal_dma.c
     vendor/hal/src/stm32h7xx_hal_dma_ex.c
     vendor/hal/src/stm32h7xx_hal_adc.c
@@ -104,6 +106,7 @@ target_include_directories(embrinos PRIVATE
     ../../kernel/services/storage
     ../../kernel/services/manage
     ../../kernel/services/sign
+    ../../kernel/services/config
     ../../third_party/micro-ecc
     ../../third_party/FreeRTOS/include
     ../../third_party/FreeRTOS/portable/GCC/ARM_CM7/r0p1

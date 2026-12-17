@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 #define KG_API_MAJOR 0
-#define KG_API_MINOR 4
+#define KG_API_MINOR 5
 
 /* Native ARM ABI: "svc #KG_SVC", call number in r12, arguments in r0-r3, result in r0. */
 #define KG_SVC 0x4B
@@ -22,6 +22,28 @@
 #define KG_CALL_BLIT 8        /* since 0.3 */
 #define KG_CALL_TOUCH 9       /* since 0.3 */
 #define KG_CALL_SENSOR 10     /* since 0.4 */
+#define KG_CALL_IO 11         /* since 0.5 */
+
+/* Operations of KG_CALL_IO. Append only. Each needs its driver switched on in embrin.cfg. */
+#define KG_IO_SERIAL_WRITE 0 /* tx: bytes to send */
+#define KG_IO_SERIAL_READ 1  /* rx: bytes that have arrived; does not wait */
+#define KG_IO_I2C 2          /* channel: 7-bit address; writes tx, then reads rx */
+#define KG_IO_SPI 3          /* sends tx while receiving as many bytes into rx */
+#define KG_IO_CAN_SEND 4     /* arg: 11-bit identifier; tx: up to 8 bytes */
+#define KG_IO_CAN_RECEIVE 5  /* rx: identifier (4 bytes, little-endian) then up to 8 bytes */
+#define KG_IO_PWM 6          /* channel; arg: frequency in Hz; rx_len: duty in thousandths */
+#define KG_IO_ADC 7          /* returns millivolts */
+#define KG_IO_GPIO_WRITE 8   /* channel; arg: 0 or 1 */
+#define KG_IO_GPIO_READ 9    /* channel; returns 0 or 1 */
+
+#define KG_IO_MAX 1024U /* most bytes of one operation */
+
+/* Argument of KG_CALL_IO. */
+typedef struct {
+    uint32_t op, channel, arg;
+    uint32_t tx, tx_len; /* address and length of what is sent */
+    uint32_t rx, rx_len; /* address and room for what comes back, in the Pod's RAM */
+} kg_io_t;
 
 /* Sensors for KG_CALL_SENSOR, each with the structure it fills. Append only. */
 #define KG_SENSOR_SOUND 0    /* kg_sound_t */
@@ -96,5 +118,27 @@ int32_t kg_blit(int x, int y, int w, int h, const uint16_t *pixels, int stride);
 uint32_t kg_touch(void);
 /* Reads a KG_SENSOR_ into its structure; returns 0, or a negative error. */
 int32_t kg_sensor(uint32_t id, void *out);
+
+/* The calls below return a negative number if the driver is off or the operation fails. */
+/* Sends bytes on the serial port; returns how many were sent. */
+int32_t kg_serial_write(const void *data, uint32_t len);
+/* Takes bytes that have arrived on the serial port; returns how many, possibly 0. */
+int32_t kg_serial_read(void *data, uint32_t room);
+/* Writes tx_len bytes to an I2C device, then reads rx_len; returns 0. */
+int32_t kg_i2c(uint32_t address, const void *tx, uint32_t tx_len, void *rx, uint32_t rx_len);
+/* Exchanges len bytes on SPI with chip select low; returns 0. */
+int32_t kg_spi(const void *tx, void *rx, uint32_t len);
+/* Sends a CAN frame of up to 8 bytes; returns 0. */
+int32_t kg_can_send(uint32_t id, const void *data, uint32_t len);
+/* Takes a received CAN frame; returns its length, or -1 if there is none. */
+int32_t kg_can_receive(uint32_t *id, uint8_t data[8]);
+/* Sets a PWM output; 0 Hz switches it off; returns 0. */
+int32_t kg_pwm(uint32_t channel, uint32_t hz, uint32_t permille);
+/* Returns the voltage on an analog input in millivolts. */
+int32_t kg_adc_mv(uint32_t channel);
+/* Makes a pin an output at the given level; returns 0. */
+int32_t kg_gpio_write(uint32_t channel, int level);
+/* Makes a pin an input and returns its level. */
+int32_t kg_gpio_read(uint32_t channel);
 
 #endif

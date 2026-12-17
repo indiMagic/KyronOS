@@ -111,6 +111,35 @@ static int32_t pod_sensor(const kgate_pod_t *pod, uint32_t id, uint32_t ptr)
     return port_sensor_read(id, (void *)(uintptr_t)ptr) ? 0 : -1;
 }
 
+/* Checks a Pod's buffers, then passes the operation to the driver (GATE-04). */
+static int32_t pod_io(const kgate_pod_t *pod, uint32_t ptr)
+{
+    const uint8_t *arg = pod_ptr(pod, ptr, sizeof(kg_io_t));
+    kg_io_t r;
+
+    if (arg == NULL) {
+        return -1;
+    }
+    memcpy(&r, arg, sizeof r);
+    const uint8_t *tx = NULL;
+    uint8_t *rx = NULL;
+    if (r.tx != 0) {
+        tx = r.tx_len <= KG_IO_MAX ? pod_ptr(pod, r.tx, r.tx_len) : NULL;
+        if (tx == NULL) {
+            return -1;
+        }
+    }
+    if (r.rx != 0) {
+        /* The kernel writes here, so it must be the Pod's own RAM, never its code. */
+        if (r.rx_len > KG_IO_MAX ||
+            !kpod_range_ok(r.rx, r.rx_len, (uint32_t)(uintptr_t)pod->ram, pod->ram_size)) {
+            return -1;
+        }
+        rx = pod->ram + (r.rx - (uint32_t)(uintptr_t)pod->ram);
+    }
+    return port_io(r.op, r.channel, r.arg, tx, tx != NULL ? r.tx_len : 0U, rx, r.rx_len);
+}
+
 kgate_action_t kgate_call(const kgate_pod_t *pod, uint32_t number, uint32_t a0, uint32_t a1,
                           uint32_t *result, uint32_t *sleep_ms)
 {
@@ -147,6 +176,9 @@ kgate_action_t kgate_call(const kgate_pod_t *pod, uint32_t number, uint32_t a0, 
         return KGATE_DONE;
     case KG_CALL_SENSOR:
         *result = (uint32_t)pod_sensor(pod, a0, a1);
+        return KGATE_DONE;
+    case KG_CALL_IO:
+        *result = (uint32_t)pod_io(pod, a0);
         return KGATE_DONE;
     case KG_CALL_EXIT:
         snprintf(line, sizeof line, "Pod '%s' exited with code %ld", pod->name, (long)(int32_t)a0);

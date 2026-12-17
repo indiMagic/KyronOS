@@ -7,6 +7,7 @@
 #include "embrin/kgate.h"
 #include "embrin/port.h"
 #include "memmap.h"
+#include "port_stm32.h"
 
 #define PDM_WORDS 8192U /* 64 ms of microphone bits */
 #define PDM_PER_SAMPLE 8U /* 8 bits of the first microphone per word, 64 bits per sample */
@@ -229,6 +230,10 @@ static void controls_read(kg_controls_t *out)
 bool port_sensor_read(uint32_t id, void *out)
 {
     bool first = id < 8U && (running & (1U << id)) == 0;
+
+    if (!port_sensor_enabled(id)) {
+        return false;
+    }
 
     switch (id) {
     case KG_SENSOR_SOUND:

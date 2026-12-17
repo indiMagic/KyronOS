@@ -1,4 +1,6 @@
 /* Native ARM system call stubs, linked into every Pod. */
+#include <string.h>
+
 #include "embrin/kgate.h"
 
 #define KG_STR2(x) #x
@@ -59,4 +61,69 @@ int32_t kg_blit(int x, int y, int w, int h, const uint16_t *pixels, int stride)
                          (uint32_t)pixels};
 
     return (int32_t)kg_call(KG_CALL_BLIT, (uint32_t)&b, 0);
+}
+
+static int32_t io(uint32_t op, uint32_t channel, uint32_t arg, const void *tx, uint32_t tx_len,
+                  void *rx, uint32_t rx_len)
+{
+    const kg_io_t r = {op, channel, arg, (uint32_t)tx, tx_len, (uint32_t)rx, rx_len};
+
+    return (int32_t)kg_call(KG_CALL_IO, (uint32_t)&r, 0);
+}
+
+int32_t kg_serial_write(const void *data, uint32_t len)
+{
+    return io(KG_IO_SERIAL_WRITE, 0, 0, data, len, 0, 0);
+}
+
+int32_t kg_serial_read(void *data, uint32_t room)
+{
+    return io(KG_IO_SERIAL_READ, 0, 0, 0, 0, data, room);
+}
+
+int32_t kg_i2c(uint32_t address, const void *tx, uint32_t tx_len, void *rx, uint32_t rx_len)
+{
+    return io(KG_IO_I2C, address, 0, tx, tx_len, rx, rx_len);
+}
+
+int32_t kg_spi(const void *tx, void *rx, uint32_t len)
+{
+    return io(KG_IO_SPI, 0, 0, tx, len, rx, len);
+}
+
+int32_t kg_can_send(uint32_t id, const void *data, uint32_t len)
+{
+    return io(KG_IO_CAN_SEND, 0, id, data, len, 0, 0);
+}
+
+int32_t kg_can_receive(uint32_t *id, uint8_t data[8])
+{
+    uint8_t frame[12];
+    const int32_t len = io(KG_IO_CAN_RECEIVE, 0, 0, 0, 0, frame, sizeof frame);
+
+    if (len >= 0) {
+        memcpy(id, frame, 4);
+        memcpy(data, frame + 4, (uint32_t)len);
+    }
+    return len;
+}
+
+int32_t kg_pwm(uint32_t channel, uint32_t hz, uint32_t permille)
+{
+    return io(KG_IO_PWM, channel, hz, 0, 0, 0, permille);
+}
+
+int32_t kg_adc_mv(uint32_t channel)
+{
+    return io(KG_IO_ADC, channel, 0, 0, 0, 0, 0);
+}
+
+int32_t kg_gpio_write(uint32_t channel, int level)
+{
+    return io(KG_IO_GPIO_WRITE, channel, level != 0, 0, 0, 0, 0);
+}
+
+int32_t kg_gpio_read(uint32_t channel)
+{
+    return io(KG_IO_GPIO_READ, channel, 0, 0, 0, 0, 0);
 }

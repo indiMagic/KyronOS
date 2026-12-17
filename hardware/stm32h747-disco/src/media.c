@@ -1,5 +1,6 @@
 /* Sources Pods can be installed from: the microSD slot and a USB drive on CN1. */
 #include "embrin/port.h"
+#include "port_stm32.h"
 #include "stm32h747i_discovery_sd.h"
 #include "usb.h"
 
@@ -20,6 +21,9 @@ const char *port_media_open(uint32_t media)
 {
     static bool started;
 
+    if (!port_media_enabled(media)) {
+        return "Switched off in embrin.cfg";
+    }
     if (media != MEDIA_SD) {
         return usb_open();
     }

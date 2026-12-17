@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "config.h"
 #include "graphics.h"
 #include "home.h"
 #include "kgate.h"
@@ -260,6 +261,7 @@ static void run_pod(uint32_t index)
     os_task_delete(&pod_task);
     port_pod_task(NULL);
     port_sensors_stop();
+    port_io_stop();
     (void)port_pod_protect(NULL, 0, 0);
     /* Nothing of the Pod's stack, variables or heap outlives it. */
     memset(ram, 0, ram_room);
@@ -334,6 +336,9 @@ static void run_manage(void)
 static void supervisor(void *arg)
 {
     (void)arg;
+    if (!config_start()) { /* CFG-05 */
+        snprintf(notice, sizeof notice, "No settings file: using the defaults");
+    }
     load_home();
     show_home();
     port_log("Kernel running; Home is shown");

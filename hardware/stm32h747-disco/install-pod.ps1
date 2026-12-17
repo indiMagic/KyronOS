@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $store = 0x97000000L
 $block = 0x20000L
-$blocks = 126  # 15.75 MB; the last 256 KB of the flash is not ours
+$blocks = 124  # 15.5 MB; after it come the two copies of embrin.cfg
 
 $bin = Get-ChildItem "$env:LOCALAPPDATA\stm32cube\bundles\programmer\*\bin\STM32_Programmer_CLI.exe" -ErrorAction SilentlyContinue |
     Sort-Object { [version]($_.Directory.Parent.Name -replace '\+.*') } | Select-Object -Last 1

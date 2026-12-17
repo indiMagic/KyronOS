@@ -60,4 +60,23 @@ void port_media_close(uint32_t media);
  * erase block; an image may fill several, and port_pod_store gives the room to the end. */
 void port_staging(uint8_t **base, uint32_t *size);
 
+/* A driver the port offers; embrin.cfg switches it by name. */
+typedef struct {
+    const char *name;
+    const char *pins; /* the pins only it uses, separated by spaces; "" for none */
+    bool default_on;  /* used when embrin.cfg does not say */
+} port_driver_t;
+
+/* Driver number index, or NULL past the last one. */
+const port_driver_t *port_driver(uint32_t index);
+/* Enables a driver (speed 0: its default). It takes no RAM or pins until a Pod uses it. */
+bool port_driver_start(uint32_t index, uint32_t speed, bool loopback);
+/* Copy 0 or 1 of embrin.cfg in flash and the room it has, or NULL. */
+const uint8_t *port_config(uint32_t copy, uint32_t *size);
+/* One KG_IO_ operation. The kernel has checked the buffers. Negative if it cannot be done. */
+int32_t port_io(uint32_t op, uint32_t channel, uint32_t arg, const uint8_t *tx, uint32_t tx_len,
+                uint8_t *rx, uint32_t rx_len);
+/* Stops whatever port_io started. */
+void port_io_stop(void);
+
 #endif

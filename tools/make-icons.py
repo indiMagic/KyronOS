@@ -14,7 +14,7 @@ ORANGE, RED, YELLOW = (255, 159, 10), (255, 69, 58), (255, 214, 10)
 def icon(name, background, draw):
     image = Image.new('RGB', (384, 384), background)
     draw(ImageDraw.Draw(image))
-    image.resize((96, 96), Image.LANCZOS).save(ROOT / 'pods' / name / 'icon.png')
+    image.resize((96, 96), Image.LANCZOS).save(ROOT / 'user' / 'pods' / name / 'icon.png')
 
 
 def star(cx, cy, r):

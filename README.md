@@ -85,6 +85,28 @@ palette in `user/sdk/gfx/pg.h`.
 `kernel/` (with `services/` and `include/embrin/` inside it) holds no hardware code. `hardware/stm32h747-disco/` holds the
 drivers. `user/` holds the apps (`pods/`), the SDK (`sdk/`) and built files (`kpod/`). `tools/` and `tests/` run on the PC.
 
+## embrin.cfg and the header pins
+
+`hardware/stm32h747-disco/embrin.cfg` switches drivers on and off; `write-config.ps1` writes it to the
+board (two checksummed copies), and it applies at the next start. A driver that is off takes no RAM
+or pins. All header pins are 3.3 V.
+
+| Driver | Pins | Needs |
+|---|---|---|
+| `uart8` serial | D1 transmit, D0 receive | a MAX3232-type converter for RS232 |
+| `i2c4` | D15 SCL, D14 SDA | shared with the touch screen; the board's own chips are blocked |
+| `spi5` | D13, D11, D12, D10 (select) | |
+| `can1` | STMod+ 19 (TX), 20 (RX) | a CAN transceiver |
+| `pwm` | D3, D5, D9 | |
+| `adc` | A0 | 0 to 3.3 V |
+| `gpio` | D2, D4, D7, D8 | |
+
+Also switchable: `mic`, `chip`, `controls`, `sdcard`, `usb`. Apps reach the buses with `kg_serial_*`,
+`kg_i2c`, `kg_spi`, `kg_can_*`, `kg_pwm`, `kg_adc_mv` and `kg_gpio_*` (KGate 0.5); the Ports app
+tries each one. Serial and CAN have been tested by loopback only; I2C, SPI, PWM and digital pins have
+not been tested against external parts. Not yet built: Ethernet, USB device, audio out, USB serial
+adapters, the [pins] section, and the other options of SRS Appendix A.
+
 ## Signed apps
 
 The Menu installs a `.kpod` file only if it carries your signature (ECDSA P-256). Run

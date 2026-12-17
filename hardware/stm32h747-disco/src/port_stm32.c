@@ -69,6 +69,12 @@ uint8_t *port_pod_store(uint32_t index, uint32_t *size)
     return (uint8_t *)(POD_STORE_ADDR + (index % POD_PLACE_COUNT) * POD_PLACE_SIZE);
 }
 
+const uint8_t *port_config(uint32_t copy, uint32_t *size)
+{
+    *size = POD_PLACE_SIZE;
+    return flash_ok && copy < 2U ? (const uint8_t *)(CONFIG_ADDR + copy * POD_PLACE_SIZE) : NULL;
+}
+
 void port_set_flash(bool ok)
 {
     flash_ok = ok;

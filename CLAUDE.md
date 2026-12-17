@@ -59,7 +59,7 @@ The full specification is `docs/KyronOS_SRS.pdf` (KY-SRS-001 v2.0). Requirement 
 ```
 hardware/<board>/  all device drivers, pin map, CPU hooks, linker files, vendor SDK, board scripts
 kernel/            identical core (no vendor headers)
-  services/        home, manage (the Menu), graphics, storage, kgate, sign
+  services/        home, manage (the Menu), graphics, storage, kgate, sign, config
   include/embrin/   driver interface + KGate API + Pod header
 user/              everything written on top of the OS
   pods/            apps
@@ -83,9 +83,10 @@ Fill these in as the build is created and keep them up to date:
 - STM32 start at power-up: `hardware/stm32h747-disco/flash.ps1` writes EmbrinOS to `0x081C0000` and sets BOOT_CM7_ADD0 there and BCM4=0 (`-Undo` restores `0x08000000` and BCM4=1).
 - ESP32-S3 build, flash and monitor: _TBD (`idf.py` in `hardware/esp32s3-lcd43`)_
 - Host tests: `python -m unittest discover tests`, and compile and run `tests/test_pod_image.c`, `tests/test_graphics.c` and `tests/test_sign.c` (commands at the top of each file)
+- Settings: edit `hardware/stm32h747-disco/embrin.cfg`, then `write-config.ps1` (writes QSPI blocks 124/125, the older copy). Config host test: `tests/test_config.c`.
 - Pod signing: `python tools/kpod-sign.py keygen` once; Pod builds then sign automatically. The private key is `~/.embrinos/signing-key.pem`; never put it in the repository. The Menu installs only signed files.
 - Build and install Pods into QSPI flash: `hardware/stm32h747-disco/install-pod.ps1 [-Pods hello]`. It only writes flash blocks that are blank or hold the Pod being replaced; the last 256 KB of the QSPI flash is never written.
 
 ## Current milestone
 
-STM32 only for now (no ESP32-S3 work). Kernel, SDRAM, display, touch, Home work from RAM. Pods execute from QSPI flash; a full QSPI backup is beside the repo. Next: LittleFS, then embrin.cfg. Update this line as milestones complete (SRS section 9.4).
+STM32 only for now (no ESP32-S3 work). Kernel, SDRAM, display, touch, Home work from RAM. Pods execute from QSPI flash; a full QSPI backup is beside the repo. embrin.cfg is read from two raw flash copies (not yet a file in LittleFS), with pin ownership and header-pin drivers. Next: LittleFS. Update this line as milestones complete (SRS section 9.4).
