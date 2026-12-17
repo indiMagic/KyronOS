@@ -113,6 +113,7 @@ svg .b { font-weight: 700; }
     <tr><td>Look</td><td>Swipeable pages, Inter lettering, flat system-style colours</td></tr>
     <tr><td>Smoothness</td><td>Home scrolling cut from about 60 ms a frame to mostly 15&ndash;25 ms</td></tr>
     <tr><td>Memory standard</td><td>Pod RAM moved into the chip; only the drawing frame stays in SDRAM</td></tr>
+    <tr><td>Menu</td><td>Install from SD card or USB drive, and uninstall, on the board itself</td></tr>
     <tr><td>Power-up</td><td>Written to internal flash at <code>0x081C0000</code></td></tr>
   </table>
   <h2>Sandbox checks that were tried</h2>
@@ -152,12 +153,36 @@ svg .b { font-weight: 700; }
     <tr><td>Chip Monitor</td><td>9</td><td>Processor temperature and voltages</td></tr>
     <tr><td>Control Pad</td><td>10</td><td>Joystick and button, reaction test</td></tr>
     <tr><td>Photos</td><td>11</td><td>Shows a picture stored with the app</td></tr>
+    <tr><td>Dice</td><td>12</td><td>Tap to roll two dice. Not preinstalled: add it from the Menu</td></tr>
   </table>
   <div class="foot"><span>KyronOS Guide</span><span>4</span></div>
 </section>
 
 <section class="page">
-  <div class="kicker">4 &middot; Gallery</div>
+  <div class="kicker">4 &middot; Menu</div>
+  <h1>Install and uninstall on the board</h1>
+  <p class="lead">Tap <b>Menu</b> at the top right of Home. No PC is needed.</p>
+  <div class="grid" style="width:132mm;margin:0 auto;gap:3mm 6mm">
+    <figure><div class="screen"><img src="img/menu.png" alt=""></div><figcaption><b>1. The Menu</b>Install or uninstall.</figcaption></figure>
+    <figure><div class="screen"><img src="img/files.png" alt=""></div><figcaption><b>2. Choose a file</b>From the SD card or USB drive, in any folder.</figcaption></figure>
+    <figure><div class="screen"><img src="img/install.png" alt=""></div><figcaption><b>3. Confirm</b>The file has been checked. Nothing is written yet.</figcaption></figure>
+    <figure><div class="screen"><img src="img/installed.png" alt=""></div><figcaption><b>4. Done</b>The app is on Home.</figcaption></figure>
+    <figure><div class="screen"><img src="img/uninstall.png" alt=""></div><figcaption><b>Uninstall</b>Pick the app to remove.</figcaption></figure>
+    <figure><div class="screen"><img src="img/remove.png" alt=""></div><figcaption><b>Confirm removal</b>Its flash place becomes free.</figcaption></figure>
+  </div>
+  <h2>Sources</h2>
+  <table>
+    <tr><th>Source</th><th>What you need</th></tr>
+    <tr><td>SD card</td><td>FAT16 or FAT32, in the board's slot</td></tr>
+    <tr><td>USB drive</td><td>FAT16 or FAT32, on the micro-USB connector CN1 with an OTG adapter</td></tr>
+  </table>
+  <p>Before writing, KyronOS checks the file's format, CPU, KGate version, size and checksum. A file goes into the place it was built for, and you are asked before it replaces another app.</p>
+  <p class="note">Screens 2 to 4 were captured with a test disk image. Reading a real card or drive has not been tried yet. exFAT, usual for cards over 32 GB, is not supported.</p>
+  <div class="foot"><span>KyronOS Guide</span><span>5</span></div>
+</section>
+
+<section class="page">
+  <div class="kicker">5 &middot; Gallery</div>
   <h1>The apps on the board</h1>
   <p>Screens captured from the board's display memory.</p>
   <div class="grid" style="width:156mm;margin:0 auto">
@@ -170,18 +195,19 @@ svg .b { font-weight: 700; }
     <figure><div class="screen"><img src="img/memory.png" alt=""></div><figcaption><b>Memory Match</b></figcaption></figure>
     <figure><div class="screen"><img src="img/stars.png" alt=""></div><figcaption><b>Star Dodge</b></figcaption></figure>
   </div>
-  <div class="foot"><span>KyronOS Guide</span><span>5</span></div>
+  <div class="foot"><span>KyronOS Guide</span><span>6</span></div>
 </section>
 
 <section class="page">
-  <div class="kicker">5 &middot; Sensors</div>
+  <div class="kicker">6 &middot; Sensors</div>
   <h1>Apps that read the board</h1>
   <p class="lead">A sensor driver starts when a Pod first asks and is shut down when the Pod ends.</p>
-  <div class="grid">
+  <div class="grid" style="grid-template-columns:1fr 1fr 1fr;gap:4mm">
     <figure><div class="screen"><img src="img/sound.png" alt=""></div><figcaption><b>Sound Meter</b>Two MEMS microphones are fitted; one is used.</figcaption></figure>
     <figure><div class="screen"><img src="img/chip.png" alt=""></div><figcaption><b>Chip Monitor</b>The temperature is the processor's, not the room's.</figcaption></figure>
     <figure><div class="screen"><img src="img/controls.png" alt=""></div><figcaption><b>Control Pad</b>Joystick directions, OK and the wakeup button.</figcaption></figure>
     <figure><div class="screen"><img src="img/photos.png" alt=""></div><figcaption><b>Photos</b>Not a sensor app: a picture read from flash.</figcaption></figure>
+    <figure><div class="screen"><img src="img/dice.png" alt=""></div><figcaption><b>Dice</b>A new app to try installing.</figcaption></figure>
   </div>
   <h2>Reading a sensor</h2>
 <pre>kg_chip_t chip;
@@ -195,11 +221,11 @@ if (kg_sensor(KG_SENSOR_CHIP, &amp;chip) == 0) {
     <tr><td><code>KG_SENSOR_CONTROLS</code></td><td><code>kg_controls_t</code></td><td>One bit per direction, OK and button</td></tr>
   </table>
   <p class="note">The board has no motion, room temperature, humidity or pressure sensor. The microphone and the physical joystick still need checking by hand.</p>
-  <div class="foot"><span>KyronOS Guide</span><span>6</span></div>
+  <div class="foot"><span>KyronOS Guide</span><span>7</span></div>
 </section>
 
 <section class="page">
-  <div class="kicker">6 &middot; Pod structure</div>
+  <div class="kicker">7 &middot; Pod structure</div>
   <h1>What goes in flash, RAM, stack and heap</h1>
   <p class="lead">Code, constants and the icon stay in external flash. Stack, variables and heap use RAM inside the chip. The drawing frame is in SDRAM. The linker script <code>sdk/pod.ld</code> places each one for you.</p>
   <svg viewBox="0 0 660 440" role="img" aria-label="Pod flash image on the left, Pod RAM and frame on the right">
@@ -229,11 +255,11 @@ if (kg_sensor(KG_SENSOR_CHIP, &amp;chip) == 0) {
     <tr><td>Heap</td><td><code>malloc(size)</code>, <code>free(pointer)</code></td><td>Until freed or the Pod ends</td></tr>
   </table>
   <p class="note">Before a Pod starts and after it ends, KyronOS writes zeros over the whole 256 KB RAM area and the 1 MB frame. The full standard is in <code>docs/POD_STRUCTURE.md</code>.</p>
-  <div class="foot"><span>KyronOS Guide</span><span>7</span></div>
+  <div class="foot"><span>KyronOS Guide</span><span>8</span></div>
 </section>
 
 <section class="page">
-  <div class="kicker">7 &middot; Make a Pod</div>
+  <div class="kicker">8 &middot; Make a Pod</div>
   <h1>Your own app in six steps</h1>
   <p>You need the Arm GNU Toolchain, CMake, Ninja, Python 3 with Pillow, and STM32CubeProgrammer.</p>
   <ol>
@@ -246,7 +272,7 @@ project(counter_pod C)
 set(CMAKE_C_STANDARD 11)
 
 include(${CMAKE_CURRENT_SOURCE_DIR}/../../sdk/pod.cmake)
-kyron_add_pod(counter NAME "Counter" PLACE 12 ICON icon.png SOURCES src/main.c)
+kyron_add_pod(counter NAME "Counter" PLACE 13 ICON icon.png SOURCES src/main.c)
 target_link_libraries(counter PRIVATE m)</pre>
   <ol start="4"><li>Write <code>src/main.c</code>. The app starts at <code>pod_main</code>:</li></ol>
 <pre>#include &lt;stdio.h&gt;
@@ -274,11 +300,11 @@ int pod_main(void)
     <li>Press reset. The new icon appears on Home.</li>
   </ol>
   <p>For bigger stacks or heaps add <code>STACK 32768 HEAP 65536</code> before <code>SOURCES</code>.</p>
-  <div class="foot"><span>KyronOS Guide</span><span>8</span></div>
+  <div class="foot"><span>KyronOS Guide</span><span>9</span></div>
 </section>
 
 <section class="page">
-  <div class="kicker">8 &middot; Reference</div>
+  <div class="kicker">9 &middot; Reference</div>
   <h1>Drawing and system calls</h1>
   <p>A Pod draws into its own 800 &times; 432 frame, the area below the title bar, then sends it with <code>pg_show</code>.</p>
   <table>
@@ -305,11 +331,11 @@ int pod_main(void)
     <tr><td><code>kg_sensor(id, out)</code></td><td>Reads a sensor</td></tr>
   </table>
   <p class="note">A Pod that makes no call for 5 seconds is stopped. It can only touch its own memory, and nothing it holds survives after it closes.</p>
-  <div class="foot"><span>KyronOS Guide</span><span>9</span></div>
+  <div class="foot"><span>KyronOS Guide</span><span>10</span></div>
 </section>
 
 <section class="page">
-  <div class="kicker">9 &middot; Device drivers</div>
+  <div class="kicker">10 &middot; Device drivers</div>
   <h1>Using device drivers from a Pod</h1>
   <p class="lead">A Pod never touches hardware. It asks KyronOS with a system call, and KyronOS runs the driver for it.</p>
   <svg viewBox="0 0 660 218" role="img" aria-label="A Pod function becomes a system call, KyronOS checks it and calls the driver">
@@ -336,11 +362,11 @@ int pod_main(void)
     <tr><td>Clock</td><td><code>kg_time_ms</code>, <code>kg_sleep_ms</code></td><td></td></tr>
   </table>
   <p class="note">No calls yet for flash storage, SD card, USB, network, GPIO pins, UART input, I2C, SPI or CAN.</p>
-  <div class="foot"><span>KyronOS Guide</span><span>10</span></div>
+  <div class="foot"><span>KyronOS Guide</span><span>11</span></div>
 </section>
 
 <section class="page">
-  <div class="kicker">9 &middot; Device drivers</div>
+  <div class="kicker">10 &middot; Device drivers</div>
   <h1>Example, and adding a new driver</h1>
   <h2>A Pod that uses the joystick and the log</h2>
 <pre>#include &lt;string.h&gt;
@@ -383,11 +409,11 @@ int pod_main(void)
     <tr><td>6</td><td><code>tests/</code>, then the board</td><td>Test good and bad arguments</td></tr>
   </table>
   <p>A new sensor needs no new call number: add an id and a structure to <code>kgate.h</code>, its size to <code>pod_sensor</code> in <code>kgate.c</code>, and read it in <code>port_sensor_read</code>. Never renumber or change an existing call: installed Pods depend on it.</p>
-  <div class="foot"><span>KyronOS Guide</span><span>11</span></div>
+  <div class="foot"><span>KyronOS Guide</span><span>12</span></div>
 </section>
 
 <section class="page">
-  <div class="kicker">10 &middot; Flashing and recovery</div>
+  <div class="kicker">11 &middot; Flashing and recovery</div>
   <h1>Build, try, flash, undo</h1>
   <p>Run these from <code>ports/stm32h747-disco</code>.</p>
   <table>
@@ -416,11 +442,12 @@ int pod_main(void)
     <tr><th>Symptom or limit</th><th>What to do</th></tr>
     <tr><td>Screen blank after power-up</td><td>Press reset; if still blank, use <code>run-ram.ps1</code> and read the log</td></tr>
     <tr><td>New app missing from Home</td><td>Check its place is 0&ndash;15 and unused, then reinstall</td></tr>
+    <tr><td>Card or drive not readable</td><td>Format it as FAT32; the screen says what failed</td></tr>
     <tr><td>Image too big</td><td>A Pod must fit in 128 KB with its icon and font</td></tr>
     <tr><td>&ldquo;Was stopped&rdquo; on Home</td><td>The log shows the fault and address</td></tr>
   </table>
   <p class="note">There are no app permissions or signatures yet, so any installed app can use the microphone.</p>
-  <div class="foot"><span>KyronOS Guide</span><span>12</span></div>
+  <div class="foot"><span>KyronOS Guide</span><span>13</span></div>
 </section>
 
 </body>
