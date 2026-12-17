@@ -101,6 +101,9 @@ static const char *stored_pod_error(uint32_t index, const uint8_t **image, kpod_
     return kpod_check(*image, &limits);
 }
 
+/* Why the last Pod was stopped, shown on Home; empty after a normal end (HOME-04). */
+static char notice[96];
+
 static void run_pod(uint32_t index)
 {
     char name[KPOD_NAME_LEN];
@@ -115,6 +118,7 @@ static void run_pod(uint32_t index)
         return;
     }
     memcpy(name, h.name, sizeof name);
+    notice[0] = '\0';
     /* Code stays in flash; only the Pod's RAM area is prepared. */
     const uint32_t ram_given = port_pod_protect(image, h.image_size, h.ram_size);
     memset(ram, 0, ram_given);
@@ -142,6 +146,7 @@ static void run_pod(uint32_t index)
                 snprintf(line, sizeof line, "Pod '%s' stopped: %s at address 0x%08lX, pc 0x%08lX",
                          name, event.kind, (unsigned long)event.address, (unsigned long)event.pc);
                 port_log(line);
+                snprintf(notice, sizeof notice, "%.31s was stopped: %s", name, event.kind);
                 break;
             }
             uint32_t result, sleep_ms = 0;
@@ -169,6 +174,7 @@ static void run_pod(uint32_t index)
             snprintf(line, sizeof line, "Pod '%s' stopped: no response for %u ms", name,
                      (unsigned)WATCHDOG_MS);
             port_log(line);
+            snprintf(notice, sizeof notice, "%.31s was stopped: it did not respond", name);
             break;
         }
         if (now - last_frame >= TICK_MS) {
@@ -230,7 +236,7 @@ static void show_home(void)
             icons[i] = (const uint16_t *)(const void *)(image + h->icon_offset);
         }
     }
-    home_draw(names, icons, "Tap an icon to start a Pod");
+    home_draw(names, icons, notice[0] != '\0' ? notice : "Tap an icon to start a Pod");
     gfx_present();
 }
 

@@ -58,7 +58,7 @@ void home_draw(const char *const names[HOME_MAX_ICONS],
         centred(screen.w / 2, screen.h / 2, "No Pods stored", GREY, 1);
     }
     if (message != NULL) {
-        centred(screen.w / 2, screen.h - 30, message, GREY, 0);
+        centred(screen.w / 2, screen.h - 36, message, WHITE, 0);
     }
 }
 
