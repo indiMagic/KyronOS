@@ -114,10 +114,16 @@ def photos(d):
     d.polygon([(160, 300), (260, 190), (344, 300)], fill=BLUE)
 
 
+def dice(d):
+    d.rounded_rectangle([72, 72, 312, 312], 48, fill=WHITE)
+    for x, y in ((128, 128), (256, 128), (192, 192), (128, 256), (256, 256)):
+        d.ellipse([x - 24, y - 24, x + 24, y + 24], fill=BLACK)
+
+
 for name, background, draw in (
         ('calculator', BLACK, calculator), ('bricks', CARD, bricks), ('trail', BLACK, trail),
         ('paint', WHITE, paint), ('stopwatch', BLACK, stopwatch), ('tictac', CARD, tictac),
         ('memory', BLUE, memory), ('stars', BLACK, stars), ('sound', CARD, sound),
         ('chip', (174, 174, 178), chip), ('controls', (99, 99, 102), controls),
-        ('photos', WHITE, photos)):
+        ('photos', WHITE, photos), ('dice', RED, dice)):
     icon(name, background, draw)
