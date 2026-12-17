@@ -209,7 +209,7 @@ static void show_home(bool force)
             if (id != 0) {
                 char line[96];
                 memcpy(names[i], h.name, KPOD_NAME_LEN);
-                snprintf(line, sizeof line, "Home: '%s' in place %lu", names[i], (unsigned long)i);
+                snprintf(line, sizeof line, "Home: '%.31s' in place %lu", names[i], (unsigned long)i);
                 port_log(line);
             }
         }
