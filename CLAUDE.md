@@ -71,8 +71,8 @@ docs/              KyronOS_SRS.pdf
 
 Fill these in as the build is created and keep them up to date:
 
-- STM32 build: _TBD (CMake preset for `ports/stm32h747-disco`)_
-- STM32 flash: _TBD (STM32CubeProgrammer CLI over ST-LINK)_
+- STM32 build (in `ports/stm32h747-disco`): `cmake --preset debug`, then `cmake --build --preset debug`
+- STM32 load and run from RAM: `ports/stm32h747-disco/run-ram.ps1`; serial log: `monitor.ps1`. Do not write flash or option bytes without asking: the board has existing firmware in both banks.
 - ESP32-S3 build, flash and monitor: _TBD (`idf.py` in `ports/esp32s3-lcd43`)_
 - Host tests: _TBD_
 - Pack and push a Pod: _TBD (`tools/kpod-pack`, `tools/kpod-push`)_

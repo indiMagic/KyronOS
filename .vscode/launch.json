@@ -1,0 +1,31 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "STM32: debug from RAM (ST-LINK)",
+      "type": "cortex-debug",
+      "request": "launch",
+      "servertype": "stlink",
+      "cwd": "${workspaceFolder}",
+      "executable": "${workspaceFolder}/ports/stm32h747-disco/build/debug/kyronos.elf",
+      "serverpath": "${env:LOCALAPPDATA}/stm32cube/bundles/stlink-gdbserver/7.14.0+st.2/bin/ST-LINK_gdbserver.exe",
+      "stm32cubeprogrammer": "${env:LOCALAPPDATA}/stm32cube/bundles/programmer/2.24.0+st.1/bin",
+      "device": "STM32H747XI",
+      "interface": "swd",
+      "preLaunchTask": "STM32: build",
+      "overrideLaunchCommands": [
+        "monitor reset",
+        "load",
+        "set $sp = *(unsigned int *)0x24000000",
+        "set $pc = *(unsigned int *)0x24000004"
+      ],
+      "overrideRestartCommands": [
+        "monitor reset",
+        "load",
+        "set $sp = *(unsigned int *)0x24000000",
+        "set $pc = *(unsigned int *)0x24000004"
+      ],
+      "runToEntryPoint": "main"
+    }
+  ]
+}
