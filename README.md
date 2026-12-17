@@ -79,4 +79,4 @@ drivers. `sdk/` and `pods/` build apps. `tools/` and `tests/` run on the PC.
 
 ## Installing and removing apps on the board
 
-Tap **Menu** at the top right of Home. Uninstall removes an app. Install opens a FAT32 SD card and installs a `.kpod` file from any folder, after checking it. USB drives are not supported yet.
+Tap **Menu** at the top right of Home. Uninstall removes an app. Install opens a FAT32 SD card, or a FAT32 USB drive on the micro-AB connector CN1 (with an OTG adapter), and installs a `.kpod` file from any folder, after checking it. The USB code is ST's USB Host library (`ports/stm32h747-disco/vendor/usbh`, licence SLA0044).

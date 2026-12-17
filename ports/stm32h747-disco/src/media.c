@@ -1,7 +1,7 @@
-/* Sources Pods can be installed from: the microSD slot. USB drives need the ST USB Host
- * library, which is not part of the project. */
+/* Sources Pods can be installed from: the microSD slot and a USB drive on CN1. */
 #include "kyron/port.h"
 #include "stm32h747i_discovery_sd.h"
+#include "usb.h"
 
 #define MEDIA_SD 0U
 #define TIMEOUT_MS 1000U
@@ -21,7 +21,7 @@ const char *port_media_open(uint32_t media)
     static bool started;
 
     if (media != MEDIA_SD) {
-        return "USB drives are not supported yet";
+        return usb_open();
     }
     if (started) {
         (void)BSP_SD_DeInit(0); /* the card may have been changed */
@@ -39,7 +39,10 @@ bool port_media_read(uint32_t media, uint32_t sector, uint8_t *buffer)
 {
     static uint32_t aligned[512 / 4];
 
-    if (media != MEDIA_SD || BSP_SD_ReadBlocks(0, aligned, sector, 1) != BSP_ERROR_NONE) {
+    if (media != MEDIA_SD) {
+        return usb_read(sector, buffer);
+    }
+    if (BSP_SD_ReadBlocks(0, aligned, sector, 1) != BSP_ERROR_NONE) {
         return false;
     }
     const uint32_t start = HAL_GetTick();
@@ -53,4 +56,11 @@ bool port_media_read(uint32_t media, uint32_t sector, uint8_t *buffer)
         buffer[i] = from[i];
     }
     return true;
+}
+
+void port_media_close(uint32_t media)
+{
+    if (media != MEDIA_SD) {
+        usb_close();
+    }
 }

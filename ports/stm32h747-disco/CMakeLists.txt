@@ -23,6 +23,16 @@ add_executable(kyronos
     src/console.c
     src/flash.c
     src/media.c
+    src/usb.c
+    vendor/usbh/Core/Src/usbh_core.c
+    vendor/usbh/Core/Src/usbh_ctlreq.c
+    vendor/usbh/Core/Src/usbh_ioreq.c
+    vendor/usbh/Core/Src/usbh_pipes.c
+    vendor/usbh/MSC/Src/usbh_msc.c
+    vendor/usbh/MSC/Src/usbh_msc_bot.c
+    vendor/usbh/MSC/Src/usbh_msc_scsi.c
+    vendor/hal/src/stm32h7xx_hal_hcd.c
+    vendor/hal/src/stm32h7xx_ll_usb.c
     ../../services/storage/fat.c
     ../../services/manage/manage.c
     vendor/bsp/STM32H747I-DISCO/stm32h747i_discovery_sd.c
@@ -99,6 +109,8 @@ target_include_directories(kyronos SYSTEM PRIVATE
     vendor/bsp/STM32H747I-DISCO
     vendor/bsp/Components/Common
     vendor/bsp/Components/mt25tl01g
+    vendor/usbh/Core/Inc
+    vendor/usbh/MSC/Inc
     vendor/bsp/Components/is42s32800j
 )
 target_compile_definitions(kyronos PRIVATE STM32H747xx CORE_CM7 USE_HAL_DRIVER)

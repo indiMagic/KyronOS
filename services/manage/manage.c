@@ -346,6 +346,9 @@ void manage_open(void) { show(MENU); }
 static void go(screen_t to)
 {
     show(to);
+    if (to == MENU || to == SOURCES) {
+        port_media_close(media);
+    }
     if (to == REMOVE_LIST) {
         find_pods();
     } else if (to == BROWSE) {
@@ -362,6 +365,7 @@ bool manage_tap(int x, int y)
     if (screen != MESSAGE && y < BAR_H && x < 140) {
         switch (screen) {
         case MENU:
+            port_media_close(media);
             return false;
         case REMOVE_ASK:
             go(REMOVE_LIST);

@@ -118,7 +118,7 @@ svg .b { font-weight: 700; }
   <h2>Sandbox checks that were tried</h2>
   <p>Test Pods that read system memory, loop for ever or overflow their stack were each stopped, with the reason shown on Home. After every kind of exit the Pod's RAM read back as zeros.</p>
   <h2>Not built yet</h2>
-  <p><code>kyron.cfg</code>, pin manager, file system, Settings app, USB import, app signing, app permissions, WebAssembly apps, updates and the ESP32-S3 board.</p>
+  <p><code>kyron.cfg</code>, pin manager, file system, Settings app, app signing, app permissions, WebAssembly apps, updates and the ESP32-S3 board.</p>
   <div class="foot"><span>KyronOS Guide</span><span>3</span></div>
 </section>
 
@@ -131,7 +131,7 @@ svg .b { font-weight: 700; }
     <figure><div class="screen"><img src="img/home2.png" alt="Home page 2"></div><figcaption><b>Home, page 2</b>Swipe sideways; the dots show the page.</figcaption></figure>
   </div>
   <ol style="margin-top:5mm">
-    <li><b>Install or uninstall:</b> tap <b>Menu</b> at the top right of Home. Install reads a <code>.kpod</code> file from a FAT32 SD card.</li>
+    <li><b>Install or uninstall:</b> tap <b>Menu</b> at the top right of Home. Install reads a <code>.kpod</code> file from a FAT32 SD card, or a USB drive on CN1 with a micro-USB OTG adapter.</li>
     <li><b>Leave an app:</b> tap <b>Home</b> at the top right. Everything it had in memory is erased.</li>
     <li><b>If an app is stopped:</b> Home shows the reason above the page dots.</li>
     <li><b>Serial log (optional):</b> USB cable, 115200 baud, <code>monitor.ps1</code>.</li>

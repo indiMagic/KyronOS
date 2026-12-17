@@ -54,5 +54,7 @@ const char *port_media_name(uint32_t media);
 const char *port_media_open(uint32_t media);
 /* Reads one 512-byte sector of an opened source. */
 bool port_media_read(uint32_t media, uint32_t sector, uint8_t *buffer);
+/* Stops a source that was opened, when nothing more will be read from it. */
+void port_media_close(uint32_t media);
 
 #endif

@@ -52,7 +52,7 @@ The full specification is `docs/KyronOS_SRS.pdf` (KY-SRS-001 v2.0). Requirement 
 5. **Commit messages start with the requirement IDs**, e.g. `CFG-04: two-copy config storage`.
 6. **You cannot see the hardware.** Ask for UART logs, screen descriptions or photos when behaviour on a board matters, and add clear log lines to help with that.
 7. **Prefer small, readable C (C11).** Use no dynamic allocation in interrupt handlers. Every public function in `include/kyron/` gets a one-line comment.
-8. **Do not add third-party libraries** beyond FreeRTOS, WAMR and LittleFS without asking.
+8. **Do not add third-party libraries** beyond FreeRTOS, WAMR, LittleFS and the ST USB Host library (STM32 port only) without asking.
 
 ## Repository layout
 

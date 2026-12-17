@@ -44,6 +44,7 @@ bool port_pod_store_write(uint32_t i, const uint8_t *image, uint32_t size)
 }
 uint32_t port_media_count(void) { return 2; }
 const char *port_media_name(uint32_t m) { return m == 0 ? "SD card" : "USB drive"; }
+void port_media_close(uint32_t m) { (void)m; }
 const char *port_media_open(uint32_t m) { return m == 0 ? NULL : "not supported"; }
 bool port_media_read(uint32_t m, uint32_t s, uint8_t *buffer)
 {
