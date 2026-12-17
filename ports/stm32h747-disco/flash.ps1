@@ -1,7 +1,8 @@
 # Writes KyronOS into internal flash so it starts at power-up, or undoes that with -Undo.
 # Uses only the last 256 KB of bank 2 (0x081C0000), which must be blank or hold KyronOS,
-# and points the Cortex-M7 boot address there. Other flash is not written.
-# -Undo points the boot address back at 0x08000000; the firmware there was never changed.
+# points the Cortex-M7 boot address there and stops the Cortex-M4 starting at power-up, so only
+# KyronOS runs. Other flash is not written.
+# -Undo restores both boot settings; the firmware that was there was never changed.
 param([ValidateSet('debug', 'release')][string]$Preset = 'debug', [switch]$Undo)
 
 $ErrorActionPreference = 'Stop'
@@ -19,7 +20,16 @@ function Set-BootAddress($value, $shown) {
     Write-Host "Cortex-M7 now boots from $shown"
 }
 
+# BCM4 = 0 leaves the Cortex-M4 halted until software releases it.
+function Set-Cm4Boot($value) {
+    & $cli @connect -ob "BCM4=$value" | Select-String '^Error'
+    $now = & $cli @connect -ob displ | Select-String 'BCM4'
+    if ("$now" -notmatch "0x$value") { throw "BCM4 is not $value : $now" }
+    Write-Host "Cortex-M4 start at power-up: $(if ($value) { 'on' } else { 'off' })"
+}
+
 if ($Undo) {
+    Set-Cm4Boot 1
     Set-BootAddress '0x0800' '0x8000000'
     return
 }
@@ -45,4 +55,5 @@ if (-not $ours -and ($data | Where-Object { $_ -ne 0xFF } | Select-Object -First
 & $cli @connect -w "$build\kyronos-flash.bin" $address -v | Select-String '^Error|verified'
 if ($LASTEXITCODE -ne 0) { throw 'Write failed' }
 Set-BootAddress '0x081C' '0x81C0000'
+Set-Cm4Boot 0
 & $cli -c port=SWD mode=UR reset=HWrst -hardRst | Select-String '^Error'

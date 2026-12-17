@@ -22,8 +22,8 @@ Without touching the screen, send `tap X Y` over the serial port.
 
 `ports/stm32h747-disco/flash.ps1` (after building) writes KyronOS into the last 256 KB of internal
 flash, `0x081C0000`, and points the Cortex-M7 boot address there. The firmware that was on the board
-is not overwritten but its Cortex-M7 part no longer starts; the Cortex-M4 still runs its own part.
-`flash.ps1 -Undo` points the boot address back. Loading into RAM keeps working either way.
+is not overwritten but no longer starts: the Cortex-M4 is also left halted (option BCM4 = 0).
+`flash.ps1 -Undo` restores both settings. Loading into RAM keeps working either way.
 
 ## Pods
 
