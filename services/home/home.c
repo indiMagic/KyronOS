@@ -36,7 +36,9 @@ static struct {
 } finger;
 
 static int scroll; /* pixels the pages are moved left of page 0 */
-static bool changed;
+static uint32_t animated_ms;
+static bool changed; /* the icons moved */
+static bool full;    /* everything must be drawn again */
 
 static int screen_width(void)
 {
@@ -71,7 +73,7 @@ void home_set_pods(const char *const *names, const uint16_t *const *icons, int c
     pod_count = count > HOME_MAX_ICONS ? HOME_MAX_ICONS : count;
     page = page < pages() ? page : pages() - 1;
     scroll = page * screen_width();
-    changed = true;
+    full = true;
 }
 
 void home_open(const char *message)
@@ -80,7 +82,7 @@ void home_open(const char *message)
     memset(&finger, 0, sizeof finger);
     finger.ignore = true;
     scroll = page * screen_width();
-    changed = true;
+    full = true;
 }
 
 int home_page(void) { return page; }
@@ -140,33 +142,48 @@ int home_input(bool down, int x, int y, uint32_t now_ms)
         if (!finger.dragging) {
             launch = tapped(finger.last_x, finger.start_y);
         } else {
-            int moved = scroll - page * width;
+            int moved = scroll - page * width, before = page;
             if ((moved > TURN || finger.speed < -FLICK_SPEED) && moved > 0 && page < pages() - 1) {
                 page++;
             } else if ((moved < -TURN || finger.speed > FLICK_SPEED) && moved < 0 && page > 0) {
                 page--;
             }
+            full = full || page != before; /* the dots move */
         }
     }
     if (!finger.down && scroll != page * width) {
         int left = page * width - scroll;
-        int step = left * 2 / 5;
-        scroll += step != 0 ? step : left;
+        /* Eases at the same speed however long a frame takes. */
+        int ms = (int)(now_ms - animated_ms);
+        ms = ms < 1 ? 1 : ms > 60 ? 60 : ms;
+        int step = left * ms / (ms + 40);
+        step = step != 0 ? step : left > 0 ? 1 : -1;
+        scroll += step;
         changed = true;
     }
+    animated_ms = now_ms;
     return launch;
 }
 
-bool home_draw(void)
+home_frame_t home_draw(void)
 {
-    if (!changed) {
-        return false;
+    if (!changed && !full) {
+        return HOME_UNCHANGED;
     }
-    changed = false;
-
     const gfx_rect_t screen = gfx_screen();
-    gfx_fill(screen, screen, PAPER);
-    gfx_text(screen, 20, 12, "KyronOS", 7, INK, 0);
+    const bool everything = full;
+    changed = full = false;
+
+    if (everything) {
+        gfx_fill(screen, screen, PAPER);
+        gfx_text(screen, 20, 12, "KyronOS", 7, INK, 0);
+    } else {
+        /* While scrolling only the two rows of icons and names are repainted. */
+        for (int row = 0; row < HOME_PER_PAGE / COLUMNS; row++) {
+            gfx_fill(screen, (gfx_rect_t){0, GRID_TOP + row * ROW_HEIGHT, screen.w, ICON + 32},
+                     PAPER);
+        }
+    }
     for (int i = 0; i < pod_count; i++) {
         int x, y;
         icon_at(i % HOME_PER_PAGE, &x, &y);
@@ -176,6 +193,11 @@ bool home_draw(void)
         }
         gfx_image_rounded(x, y, ICON, ICON, ICON_RADIUS, pod_icons[i]);
         centred(x + ICON / 2, y + ICON + 10, pod_names[i], INK, 0);
+    }
+    if (!everything) {
+        /* The frame where the pages come to rest is kept in both buffers. */
+        bool moving = finger.down || scroll != page * screen.w;
+        return moving ? HOME_MOVING : HOME_DRAWN;
     }
     if (pod_count == 0) {
         centred(screen.w / 2, screen.h / 2, "No Pods stored", GREY, 1);
@@ -189,7 +211,7 @@ bool home_draw(void)
         gfx_fill(screen, (gfx_rect_t){x - 3, DOTS_Y, 6, 8}, color);
         gfx_fill(screen, (gfx_rect_t){x - 4, DOTS_Y + 1, 8, 6}, color);
     }
-    return true;
+    return HOME_DRAWN;
 }
 
 void home_draw_pod_frame(const char *name)

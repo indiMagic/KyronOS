@@ -16,7 +16,7 @@ uint16_t *port_display_buffer(uint16_t *width, uint16_t *height)
     return memory;
 }
 
-void port_display_present(void) {}
+void port_display_present_rows(uint16_t y, uint16_t rows) { (void)y; (void)rows; }
 
 static uint32_t now;
 

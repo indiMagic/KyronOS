@@ -21,7 +21,11 @@ uint16_t *port_display_buffer(uint16_t *width, uint16_t *height)
     return memory + W;
 }
 
-void port_display_present(void) { presents++; }
+void port_display_present_rows(uint16_t y, uint16_t rows)
+{
+    assert(y + rows <= H);
+    presents++;
+}
 
 static int count(void)
 {

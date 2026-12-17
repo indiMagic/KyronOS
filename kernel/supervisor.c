@@ -332,10 +332,15 @@ static void supervisor(void *arg)
         if (icon >= 0) {
             run_pod(icon_place[icon]);
             show_home();
-        } else if (home_draw()) {
+        }
+        /* While Home moves, frames follow each other; the display update sets the pace. */
+        const home_frame_t frame = icon < 0 ? home_draw() : HOME_UNCHANGED;
+        if (frame == HOME_MOVING) {
+            gfx_flip();
+        } else if (frame == HOME_DRAWN) {
             gfx_present();
         }
-        os_sleep_ms(TICK_MS);
+        os_sleep_ms(frame != HOME_UNCHANGED ? 1U : TICK_MS);
     }
 }
 

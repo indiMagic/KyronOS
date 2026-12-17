@@ -37,5 +37,8 @@ bool port_touch_state(uint16_t *x, uint16_t *y);
 bool port_sensor_read(uint32_t id, void *out);
 /* Shuts down every sensor that was started. */
 void port_sensors_stop(void);
+/* Like port_display_present, when only these rows were drawn since the last one.
+ * rows 0 only swaps: the caller must repaint everything it drew before it next draws elsewhere. */
+void port_display_present_rows(uint16_t y, uint16_t rows);
 
 #endif

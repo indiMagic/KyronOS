@@ -6,7 +6,16 @@
 #include "font/fonts.h"
 #include "kyron/port.h"
 
-static bool dirty;
+/* The rows drawn since the last present: [dirty_top, dirty_end). */
+static int dirty_top, dirty_end;
+
+static void mark(int top, int end)
+{
+    if (top < end) {
+        dirty_top = dirty_end == 0 || top < dirty_top ? top : dirty_top;
+        dirty_end = end > dirty_end ? end : dirty_end;
+    }
+}
 
 void gfx_size(int *width, int *height)
 {
@@ -50,7 +59,26 @@ void gfx_fill(gfx_rect_t clip, gfx_rect_t rect, uint16_t color)
             *to = color;
         }
     }
-    dirty = true;
+    if (x0 < x1) {
+        mark(y0, y1);
+    }
+}
+
+/* Word copies: the C library's small memcpy moves one byte at a time. */
+static void copy_row(uint16_t *to, const uint16_t *from, int count)
+{
+    if (count > 0 && ((uintptr_t)to & 2U) != 0) {
+        *to++ = *from++;
+        count--;
+    }
+    if (((uintptr_t)from & 2U) == 0) {
+        for (; count >= 2; count -= 2, to += 2, from += 2) {
+            *(uint32_t *)(void *)to = *(const uint32_t *)(const void *)from;
+        }
+    }
+    while (count-- > 0) {
+        *to++ = *from++;
+    }
 }
 
 /* Mixes color over one screen pixel; alpha 0-16. */
@@ -88,8 +116,18 @@ void gfx_image_rounded(int x, int y, int w, int h, int radius, const uint16_t *p
     uint16_t width, height;
     uint16_t *buffer = port_display_buffer(&width, &height);
 
+    const int first = max_of(-x, 0), last = min_of(w, width - x);
+
     for (int row = max_of(-y, 0); row < h && y + row < height; row++) {
-        for (int col = max_of(-x, 0); col < w && x + col < width; col++) {
+        /* Rows between the corners are copied whole. */
+        if (row >= radius && row < h - radius) {
+            if (first < last) {
+                copy_row(buffer + (y + row) * width + x + first, pixels + row * w + first,
+                         last - first);
+            }
+            continue;
+        }
+        for (int col = first; col < last; col++) {
             uint16_t *to = &buffer[(y + row) * width + x + col];
             unsigned cover = radius > 0 ? corner_cover(col, row, w, h, radius) : 16U;
             if (cover == 16U) {
@@ -99,24 +137,7 @@ void gfx_image_rounded(int x, int y, int w, int h, int radius, const uint16_t *p
             }
         }
     }
-    dirty = true;
-}
-
-/* Word copies: the C library's small memcpy moves one byte at a time. */
-static void copy_row(uint16_t *to, const uint16_t *from, int count)
-{
-    if (count > 0 && ((uintptr_t)to & 2U) != 0) {
-        *to++ = *from++;
-        count--;
-    }
-    if (((uintptr_t)from & 2U) == 0) {
-        for (; count >= 2; count -= 2, to += 2, from += 2) {
-            *(uint32_t *)(void *)to = *(const uint32_t *)(const void *)from;
-        }
-    }
-    while (count-- > 0) {
-        *to++ = *from++;
-    }
+    mark(max_of(y, 0), min_of(y + h, height));
 }
 
 void gfx_blit(gfx_rect_t clip, int x, int y, int w, int h, int stride, const uint16_t *pixels)
@@ -131,7 +152,7 @@ void gfx_blit(gfx_rect_t clip, int x, int y, int w, int h, int stride, const uin
     for (int row = y0; row < y1; row++) {
         copy_row(buffer + row * width + x0, pixels + (row - y) * stride + (x0 - x), x1 - x0);
     }
-    dirty = true;
+    mark(y0, y1);
 }
 
 static const gfx_glyph_t *glyph_of(const gfx_font_t *font, char c)
@@ -175,13 +196,22 @@ void gfx_text(gfx_rect_t clip, int x, int y, const char *text, int len, uint16_t
         }
         x += g->advance;
     }
-    dirty = true;
+    /* A title is at most 32 pixels from y to the foot of its descenders. */
+    mark(max_of(y, y0), min_of(y + 32, y1));
+}
+
+void gfx_flip(void)
+{
+    if (dirty_end != 0) {
+        port_display_present_rows(0, 0);
+        dirty_top = dirty_end = 0;
+    }
 }
 
 void gfx_present(void)
 {
-    if (dirty) {
-        port_display_present();
-        dirty = false;
+    if (dirty_end != 0) {
+        port_display_present_rows((uint16_t)dirty_top, (uint16_t)(dirty_end - dirty_top));
+        dirty_top = dirty_end = 0;
     }
 }

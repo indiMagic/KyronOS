@@ -134,7 +134,8 @@ uint32_t port_pod_protect(const void *code, uint32_t bytes, uint32_t wanted_ram)
 void port_sandbox_init(void)
 {
     HAL_MPU_Disable();
-    region(MPU_REGION_NUMBER0, SDRAM_ADDR, MPU_REGION_SIZE_32MB, MPU_REGION_PRIV_RW, false, false);
+    /* Write-through, so the display and Chrom-ART always see what was drawn (GFX-06). */
+    region(MPU_REGION_NUMBER0, SDRAM_ADDR, MPU_REGION_SIZE_32MB, MPU_REGION_PRIV_RW, false, true);
     /* Keep speculative reads off the QSPI window, then open the 128 MB that exist. */
     region(MPU_REGION_NUMBER1, QSPI_ADDR, MPU_REGION_SIZE_256MB, MPU_REGION_NO_ACCESS, false, false);
     region(MPU_REGION_NUMBER2, QSPI_ADDR, MPU_REGION_SIZE_128MB, MPU_REGION_PRIV_RO, false, true);

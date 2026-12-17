@@ -18,8 +18,14 @@ void home_set_pods(const char *const *names, const uint16_t *const *icons, int c
 void home_open(const char *message);
 /* Feeds the touch state and time to Home; returns the Pod that was tapped, or -1. */
 int home_input(bool down, int x, int y, uint32_t now_ms);
-/* Draws Home if it changed since the last call; true if it drew. */
-bool home_draw(void);
+typedef enum {
+    HOME_UNCHANGED,
+    HOME_DRAWN,  /* show with gfx_present */
+    HOME_MOVING, /* only the scrolling rows were drawn: gfx_flip is enough */
+} home_frame_t;
+
+/* Draws Home if it changed since the last call. */
+home_frame_t home_draw(void);
 /* The page being shown or moved to, from 0. */
 int home_page(void);
 /* Draws the bar over a running Pod and clears its area. */

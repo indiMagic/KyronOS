@@ -30,8 +30,8 @@ uint16_t *port_display_buffer(uint16_t *width, uint16_t *height)
     return buffers[back];
 }
 
-/* Chrom-ART copy of a whole frame (GFX-03). */
-static void copy_frame(const uint16_t *from, uint16_t *to)
+/* Chrom-ART copy of some rows of a frame (GFX-03). */
+static void copy_rows(const uint16_t *from, uint16_t *to, uint32_t rows)
 {
     __HAL_RCC_DMA2D_CLK_ENABLE();
     DMA2D->CR = DMA2D_M2M;
@@ -41,14 +41,15 @@ static void copy_frame(const uint16_t *from, uint16_t *to)
     DMA2D->OOR = 0;
     DMA2D->FGPFCCR = DMA2D_INPUT_RGB565;
     DMA2D->OPFCCR = DMA2D_OUTPUT_RGB565;
-    DMA2D->NLR = (WIDTH << DMA2D_NLR_PL_Pos) | HEIGHT;
+    DMA2D->NLR = (WIDTH << DMA2D_NLR_PL_Pos) | rows;
     DMA2D->CR |= DMA2D_CR_START;
     uint32_t start = HAL_GetTick();
     while ((DMA2D->CR & DMA2D_CR_START) != 0 && HAL_GetTick() - start < 50U) {
     }
 }
 
-void port_display_present(void)
+/* Shows the drawn frame, then brings the next buffer up to date where it differs. */
+void port_display_present_rows(uint16_t y, uint16_t rows)
 {
     __DSB();
     (void)HAL_LTDC_SetAddress_NoReload(&hlcd_ltdc, (uint32_t)buffers[back], 0);
@@ -57,7 +58,18 @@ void port_display_present(void)
     while ((hlcd_ltdc.Instance->SRCR & LTDC_SRCR_VBR) != 0 && HAL_GetTick() - start < 50U) {
     }
     back ^= 1U;
-    copy_frame(buffers[back ^ 1U], buffers[back]);
+    if (y < HEIGHT && rows != 0) {
+        uint32_t count = rows > HEIGHT - y ? HEIGHT - y : rows;
+        copy_rows(buffers[back ^ 1U] + y * WIDTH, buffers[back] + y * WIDTH, count);
+        /* Chrom-ART wrote behind the cache's back (GFX-06). */
+        SCB_InvalidateDCache_by_Addr((uint32_t *)(buffers[back] + y * WIDTH),
+                                     (int32_t)(count * WIDTH * 2U));
+    }
+}
+
+void port_display_present(void)
+{
+    port_display_present_rows(0, HEIGHT);
 }
 
 bool port_touch_init(void)
