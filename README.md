@@ -1,4 +1,4 @@
-# KyronOS
+# EmbrinOS
 
 A small operating system for microcontrollers: hardware drivers in the firmware, a FreeRTOS-based
 kernel, and sandboxed apps (Pods) shown as icons on a Home screen. Specification:
@@ -20,7 +20,7 @@ Without touching the screen, send `tap X Y` over the serial port.
 
 ## Start at power-up
 
-`hardware/stm32h747-disco/flash.ps1` (after building) writes KyronOS into the last 256 KB of internal
+`hardware/stm32h747-disco/flash.ps1` (after building) writes EmbrinOS into the last 256 KB of internal
 flash, `0x081C0000`, and points the Cortex-M7 boot address there. The firmware that was on the board
 is not overwritten but no longer starts: the Cortex-M4 is also left halted (option BCM4 = 0).
 `flash.ps1 -Undo` restores both settings. Loading into RAM keeps working either way.
@@ -28,7 +28,7 @@ is not overwritten but no longer starts: the Cortex-M4 is also left halted (opti
 ## Pods
 
 Each Pod in `user/pods/<name>` has a 96x96 `icon.png`, its own place in QSPI flash, and its own stack
-and heap sizes (`kyron_add_pod` in its `CMakeLists.txt`). Its code runs from flash; only the stack,
+and heap sizes (`embrin_add_pod` in its `CMakeLists.txt`). Its code runs from flash; only the stack,
 variables and heap use RAM, and that RAM is erased when the Pod ends for any reason.
 
 | Place | Pod | What it does |
@@ -74,15 +74,15 @@ palette in `user/sdk/gfx/pg.h`.
 | Working | Not built yet |
 |---|---|
 | Kernel on FreeRTOS, MPU sandbox, watchdog | Running two Pods at once |
-| SDRAM, 800x480 display, touch | `kyron.cfg`, pin manager, Settings Pod |
+| SDRAM, 800x480 display, touch | `embrin.cfg`, pin manager, Settings Pod |
 | Pods stored in and executed from QSPI flash | LittleFS file system, Pod data storage |
-| Home screen and Home button | Kyron Import, signing, permissions |
+| Home screen and Home button | Embrin Import, signing, permissions |
 | Native ARM Pods, KGate calls to log, sleep, draw, copy a frame and read touch | WebAssembly (WAMR) Pods |
 | | KyBoot, updates, ESP32-S3 port |
 
 ## Layout
 
-`kernel/` (with `services/` and `include/kyron/` inside it) holds no hardware code. `hardware/stm32h747-disco/` holds the
+`kernel/` (with `services/` and `include/embrin/` inside it) holds no hardware code. `hardware/stm32h747-disco/` holds the
 drivers. `user/` holds the apps (`pods/`), the SDK (`sdk/`) and built files (`kpod/`). `tools/` and `tests/` run on the PC.
 
 ## Installing and removing apps on the board

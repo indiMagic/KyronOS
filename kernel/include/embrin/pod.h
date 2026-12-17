@@ -3,8 +3,8 @@
  * This is a
  * development format: the full .kpod package of POD-05 (manifest, signature, WebAssembly)
  * is not built yet. */
-#ifndef KYRON_POD_H
-#define KYRON_POD_H
+#ifndef EMBRIN_POD_H
+#define EMBRIN_POD_H
 
 #include <stdint.h>
 

@@ -1,4 +1,4 @@
-# KyronOS Pod structure standard
+# EmbrinOS Pod structure standard
 
 Version 1. Every native Pod follows this layout. One Pod runs at a time.
 
@@ -84,17 +84,17 @@ Pod needs no code for it.
 
 ## Rules
 
-1. Before a Pod starts, KyronOS writes zeros over the whole 256 KB RAM area and the whole 1 MB
+1. Before a Pod starts, EmbrinOS writes zeros over the whole 256 KB RAM area and the whole 1 MB
    frame. It does so again when the Pod ends.
 2. Nothing a Pod keeps in RAM survives it. There is no Pod storage in flash yet.
-3. Pointers given to KyronOS must lie in the Pod's own image, RAM or frame.
+3. Pointers given to EmbrinOS must lie in the Pod's own image, RAM or frame.
 4. A Pod that makes no system call for 5 seconds is stopped.
 5. Never change an existing header field. New fields need a new header version.
 
 ## Declaring a Pod
 
 ```cmake
-kyron_add_pod(<target> NAME <text> PLACE <block> ICON <png> SOURCES <files>
+embrin_add_pod(<target> NAME <text> PLACE <block> ICON <png> SOURCES <files>
               [STACK <bytes>] [HEAP <bytes>])
 ```
 

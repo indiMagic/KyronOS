@@ -3,10 +3,10 @@
 #include <stddef.h>
 
 #include "board.h"
-#include "kyron/kernel.h"
-#include "kyron/kgate.h"
-#include "kyron/pod.h"
-#include "kyron/port.h"
+#include "embrin/kernel.h"
+#include "embrin/kgate.h"
+#include "embrin/pod.h"
+#include "embrin/port.h"
 #include "memmap.h"
 #include "port_stm32.h"
 

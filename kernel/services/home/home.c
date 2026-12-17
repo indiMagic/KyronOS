@@ -179,7 +179,7 @@ home_frame_t home_draw(void)
 
     if (everything) {
         gfx_fill(screen, screen, PAPER);
-        gfx_text(screen, 20, 12, "KyronOS", 7, INK, 0);
+        gfx_text(screen, 20, 12, "EmbrinOS", 8, INK, 0);
         gfx_text(screen, screen.w - 76, 8, "Menu", 4, LINK, 1);
     } else {
         /* While scrolling only the two rows of icons and names are repainted. */

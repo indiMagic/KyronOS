@@ -1,6 +1,6 @@
 /* Smooth fonts: 4 bits of coverage per pixel. */
-#ifndef KYRON_FONTS_H
-#define KYRON_FONTS_H
+#ifndef EMBRIN_FONTS_H
+#define EMBRIN_FONTS_H
 
 #include <stdint.h>
 

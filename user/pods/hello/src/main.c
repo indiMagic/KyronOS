@@ -3,7 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "kyron/kgate.h"
+#include "embrin/kgate.h"
 
 #define WHITE 0xFFFFU
 #define GREEN 0x47E8U

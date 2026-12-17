@@ -1,6 +1,6 @@
 /* Drawing into the port's framebuffer. The graphics service is its only user (GFX-02). */
-#ifndef KYRON_GRAPHICS_H
-#define KYRON_GRAPHICS_H
+#ifndef EMBRIN_GRAPHICS_H
+#define EMBRIN_GRAPHICS_H
 
 #include <stdint.h>
 

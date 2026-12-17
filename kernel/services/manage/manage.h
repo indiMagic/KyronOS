@@ -1,7 +1,7 @@
 /* The Menu screen: remove installed Pods and install .kpod files from a card or drive
  * (IMP-02, IMP-03, SET-05). It runs only while no Pod does. */
-#ifndef KYRON_MANAGE_H
-#define KYRON_MANAGE_H
+#ifndef EMBRIN_MANAGE_H
+#define EMBRIN_MANAGE_H
 
 #include <stdbool.h>
 

@@ -1,5 +1,5 @@
 /* Native ARM system call stubs, linked into every Pod. */
-#include "kyron/kgate.h"
+#include "embrin/kgate.h"
 
 #define KG_STR2(x) #x
 #define KG_STR(x) KG_STR2(x)

@@ -1,12 +1,12 @@
 cmake_minimum_required(VERSION 3.22)
-project(kyronos C ASM)
+project(embrinos C ASM)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 
 set(LINKER_SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/linker/stm32h747_cm7_ram.ld)
 
-add_executable(kyronos
+add_executable(embrinos
     src/main.c
     src/board.c
     src/stm32h7xx_it.c
@@ -87,9 +87,9 @@ add_executable(kyronos
     vendor/hal/src/stm32h7xx_hal_uart.c
     vendor/hal/src/stm32h7xx_hal_uart_ex.c
 )
-set_target_properties(kyronos PROPERTIES SUFFIX ".elf" LINK_DEPENDS ${LINKER_SCRIPT})
+set_target_properties(embrinos PROPERTIES SUFFIX ".elf" LINK_DEPENDS ${LINKER_SCRIPT})
 
-target_include_directories(kyronos PRIVATE
+target_include_directories(embrinos PRIVATE
     src
     ../../kernel/include
     ../../kernel
@@ -102,7 +102,7 @@ target_include_directories(kyronos PRIVATE
     ../../third_party/FreeRTOS/include
     ../../third_party/FreeRTOS/portable/GCC/ARM_CM7/r0p1
 )
-target_include_directories(kyronos SYSTEM PRIVATE
+target_include_directories(embrinos SYSTEM PRIVATE
     vendor/cmsis/include
     vendor/cmsis/device
     vendor/hal/inc
@@ -113,21 +113,21 @@ target_include_directories(kyronos SYSTEM PRIVATE
     vendor/usbh/MSC/Inc
     vendor/bsp/Components/is42s32800j
 )
-target_compile_definitions(kyronos PRIVATE STM32H747xx CORE_CM7 USE_HAL_DRIVER)
+target_compile_definitions(embrinos PRIVATE STM32H747xx CORE_CM7 USE_HAL_DRIVER)
 
 # Warnings in unmodified vendor code are not ours to fix.
-get_target_property(all_sources kyronos SOURCES)
+get_target_property(all_sources embrinos SOURCES)
 list(FILTER all_sources INCLUDE REGEX "^vendor/")
 set_source_files_properties(${all_sources} PROPERTIES COMPILE_OPTIONS -w)
 
 set(CPU_FLAGS -mcpu=cortex-m7 -mthumb -mfpu=fpv5-d16 -mfloat-abi=hard)
-target_compile_options(kyronos PRIVATE
+target_compile_options(embrinos PRIVATE
     ${CPU_FLAGS} -g3 -ffunction-sections -fdata-sections
     $<$<COMPILE_LANGUAGE:C>:-Wall -Wextra>
     $<$<CONFIG:Debug>:-Og>
     $<$<CONFIG:Release>:-O2>
 )
-target_link_options(kyronos PRIVATE
+target_link_options(embrinos PRIVATE
     ${CPU_FLAGS} -T${LINKER_SCRIPT} --specs=nano.specs --specs=nosys.specs
-    -Wl,--gc-sections -Wl,-Map=kyronos.map -Wl,--print-memory-usage -Wl,--no-warn-rwx-segments
+    -Wl,--gc-sections -Wl,-Map=embrinos.map -Wl,--print-memory-usage -Wl,--no-warn-rwx-segments
 )

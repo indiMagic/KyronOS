@@ -1,12 +1,12 @@
 /* Pod graphics: anti-aliased drawing into the Pod's frame in SDRAM, sent to the screen with
  * one system call. Lettering is Inter (SIL OFL), stored as distance fields. */
-#ifndef KYRON_PG_H
-#define KYRON_PG_H
+#ifndef EMBRIN_PG_H
+#define EMBRIN_PG_H
 
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "kyron/kgate.h"
+#include "embrin/kgate.h"
 
 #define PG_W 800
 #define PG_H 432

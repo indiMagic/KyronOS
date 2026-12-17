@@ -1,6 +1,6 @@
 # Builds Pods and writes them where they are linked in external QSPI flash, where their code runs.
 # A Pod takes as many 128 KB blocks as it needs. (The Menu can also move a Pod to free space.)
-# This stops whatever runs on the board; start KyronOS again with run-ram.ps1.
+# This stops whatever runs on the board; start EmbrinOS again with run-ram.ps1.
 # Internal flash and option bytes are not touched.
 param([string[]]$Pods = @('calculator', 'bricks', 'trail', 'paint', 'stopwatch', 'tictac', 'memory', 'stars', 'sound', 'chip', 'controls', 'photos'))
 
@@ -41,7 +41,7 @@ foreach ($pod in $Pods) {
     }
 
     # Read the Pod area up to the end of the new Pod and see what is there.
-    $old = Join-Path $env:TEMP 'kyron-store.bin'
+    $old = Join-Path $env:TEMP 'embrin-store.bin'
     & $cli @connect -u ('0x{0:X8}' -f $store) (($first + $span) * $block) $old | Select-String '^Error'
     if ($LASTEXITCODE -ne 0) { throw 'Could not read the flash' }
     $data = [IO.File]::ReadAllBytes($old)

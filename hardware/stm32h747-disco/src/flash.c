@@ -1,9 +1,9 @@
 /* External QSPI flash (two MT25TL01G), memory mapped for reading and execution.
- * KyronOS writes only the Pod area, and there only blank blocks and blocks holding a Pod. */
+ * EmbrinOS writes only the Pod area, and there only blank blocks and blocks holding a Pod. */
 #include <string.h>
 
-#include "kyron/pod.h"
-#include "kyron/port.h"
+#include "embrin/pod.h"
+#include "embrin/port.h"
 #include "memmap.h"
 #include "port_stm32.h"
 #include "stm32h747i_discovery_qspi.h"

@@ -1,5 +1,5 @@
 /* Watchdog test: never makes another call and must be stopped (KRN-05). */
-#include "kyron/kgate.h"
+#include "embrin/kgate.h"
 
 int pod_main(void)
 {

@@ -1,11 +1,11 @@
 /* Checks on Pod images and Pod pointers. Plain C, tested on the PC. */
-#ifndef KYRON_POD_IMAGE_H
-#define KYRON_POD_IMAGE_H
+#ifndef EMBRIN_POD_IMAGE_H
+#define EMBRIN_POD_IMAGE_H
 
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "kyron/pod.h"
+#include "embrin/pod.h"
 
 typedef struct {
     uint32_t flash_addr; /* where the image is, and must have been linked for */

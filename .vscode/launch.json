@@ -7,7 +7,7 @@
       "request": "launch",
       "servertype": "stlink",
       "cwd": "${workspaceFolder}",
-      "executable": "${workspaceFolder}/hardware/stm32h747-disco/build/debug/kyronos.elf",
+      "executable": "${workspaceFolder}/hardware/stm32h747-disco/build/debug/embrinos.elf",
       "serverpath": "${env:LOCALAPPDATA}/stm32cube/bundles/stlink-gdbserver/7.14.0+st.2/bin/ST-LINK_gdbserver.exe",
       "stm32cubeprogrammer": "${env:LOCALAPPDATA}/stm32cube/bundles/programmer/2.24.0+st.1/bin",
       "device": "STM32H747XI",

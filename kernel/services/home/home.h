@@ -1,12 +1,12 @@
-/* Kyron Home: swipeable pages of Pod icons, and the bar shown above a running Pod. */
-#ifndef KYRON_HOME_H
-#define KYRON_HOME_H
+/* Embrin Home: swipeable pages of Pod icons, and the bar shown above a running Pod. */
+#ifndef EMBRIN_HOME_H
+#define EMBRIN_HOME_H
 
 #include <stdbool.h>
 #include <stdint.h>
 
 #include "graphics.h"
-#include "kyron/pod.h"
+#include "embrin/pod.h"
 
 #define HOME_MAX_ICONS 32
 #define HOME_PER_PAGE 8

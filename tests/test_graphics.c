@@ -6,7 +6,7 @@
 #include <string.h>
 
 #include "graphics.h"
-#include "kyron/port.h"
+#include "embrin/port.h"
 
 #define W 64
 #define H 48

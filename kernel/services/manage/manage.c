@@ -7,8 +7,8 @@
 
 #include "fat.h"
 #include "graphics.h"
-#include "kyron/pod.h"
-#include "kyron/port.h"
+#include "embrin/pod.h"
+#include "embrin/port.h"
 #include "pod_image.h"
 
 #define BAR_H 48

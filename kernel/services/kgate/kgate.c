@@ -5,8 +5,8 @@
 
 #include "graphics.h"
 #include "home.h"
-#include "kyron/kgate.h"
-#include "kyron/port.h"
+#include "embrin/kgate.h"
+#include "embrin/port.h"
 #include "os.h"
 #include "pod_image.h"
 

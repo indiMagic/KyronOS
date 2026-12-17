@@ -2,7 +2,7 @@
 param([ValidateSet('debug', 'release')][string]$Preset = 'debug')
 
 $ErrorActionPreference = 'Stop'
-$elf = Join-Path $PSScriptRoot "build\$Preset\kyronos.elf"
+$elf = Join-Path $PSScriptRoot "build\$Preset\embrinos.elf"
 if (-not (Test-Path $elf)) { throw "Not built: $elf" }
 
 # Refuse to load anything that has a section in flash.

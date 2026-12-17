@@ -1,6 +1,6 @@
 /* KGate dispatcher: checks and carries out a Pod's system call. */
-#ifndef KYRON_KGATE_SERVICE_H
-#define KYRON_KGATE_SERVICE_H
+#ifndef EMBRIN_KGATE_SERVICE_H
+#define EMBRIN_KGATE_SERVICE_H
 
 #include <stdint.h>
 

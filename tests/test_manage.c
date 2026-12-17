@@ -8,9 +8,9 @@
 #include <string.h>
 
 #include "fat.h"
-#include "kyron/kgate.h"
-#include "kyron/pod.h"
-#include "kyron/port.h"
+#include "embrin/kgate.h"
+#include "embrin/pod.h"
+#include "embrin/port.h"
 #include "manage.h"
 
 #define PLACE 0x8000U

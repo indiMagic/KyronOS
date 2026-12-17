@@ -2,9 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>KyronOS Guide</title>
+<title>EmbrinOS Guide</title>
 <style>
-/* Printed to docs/KyronOS_Guide.pdf by build-pdf.ps1. */
+/* Printed to docs/EmbrinOS_Guide.pdf by build-pdf.ps1. */
 @font-face { font-family: Inter; src: url(Inter.ttf); font-weight: 100 900; }
 @page { size: A4; margin: 0; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -59,9 +59,9 @@ svg .b { font-weight: 700; }
 
 <section class="page cover">
   <div class="kicker">STM32H747I-DISCO &middot; 17 December 2026</div>
-  <h1>KyronOS</h1>
+  <h1>EmbrinOS</h1>
   <div class="sub">What it is, what has been built, how to use it and how to make your own apps (Pods).</div>
-  <div class="device"><img src="img/home1.png" alt="KyronOS Home screen"></div>
+  <div class="device"><img src="img/home1.png" alt="EmbrinOS Home screen"></div>
   <div class="facts">
     <div><b>12</b><span>apps installed</span></div>
     <div><b>15.75 MB</b><span>of flash for apps</span></div>
@@ -73,7 +73,7 @@ svg .b { font-weight: 700; }
 <section class="page">
   <div class="kicker">1 &middot; Overview</div>
   <h1>A small operating system with sandboxed apps</h1>
-  <p class="lead">KyronOS runs on the STM32H747I-DISCO board. Apps, called Pods, live in external flash, show as icons on a swipeable Home screen and run one at a time in a sandbox.</p>
+  <p class="lead">EmbrinOS runs on the STM32H747I-DISCO board. Apps, called Pods, live in external flash, show as icons on a swipeable Home screen and run one at a time in a sandbox.</p>
   <svg viewBox="0 0 660 330" role="img" aria-label="Pods call KGate, the kernel calls the drivers, the drivers run the hardware">
     <rect class="fg" x="0" y="0" width="660" height="66" rx="10"/>
     <text class="b" x="18" y="28" font-size="14">Pods: apps</text><text class="q" x="18" y="48">Calculator, games, Paint, Stopwatch, sensor apps. Unprivileged, own memory only.</text>
@@ -91,18 +91,18 @@ svg .b { font-weight: 700; }
   <table>
     <tr><th>Folder</th><th>Holds</th></tr>
     <tr><td><code>kernel/</code></td><td>Board-independent system</td></tr>
-    <tr><td><code>kernel/include/kyron/</code></td><td>KGate API, driver interface, Pod header</td></tr>
+    <tr><td><code>kernel/include/embrin/</code></td><td>KGate API, driver interface, Pod header</td></tr>
     <tr><td><code>hardware/stm32h747-disco/</code></td><td>Drivers, memory map, scripts to build, flash and install</td></tr>
     <tr><td><code>user/sdk/ user/pods/</code></td><td>Pod library and the apps</td></tr>
     <tr><td><code>tools/ tests/</code></td><td>Image packer, icon and font generators, PC tests</td></tr>
   </table>
-  <div class="foot"><span>KyronOS Guide</span><span>2</span></div>
+  <div class="foot"><span>EmbrinOS Guide</span><span>2</span></div>
 </section>
 
 <section class="page">
   <div class="kicker">2 &middot; Progress</div>
   <h1>What has been built</h1>
-  <p class="lead">The board powers up straight into KyronOS. Its earlier firmware is still in flash but no longer runs.</p>
+  <p class="lead">The board powers up straight into EmbrinOS. Its earlier firmware is still in flash but no longer runs.</p>
   <table>
     <tr><th>Step</th><th>Result</th></tr>
     <tr><td>Project and Git</td><td>Layered project pushed to GitHub, with the specification in <code>docs/</code></td></tr>
@@ -120,8 +120,8 @@ svg .b { font-weight: 700; }
   <h2>Sandbox checks that were tried</h2>
   <p>Test Pods that read system memory, loop for ever or overflow their stack were each stopped, with the reason shown on Home. After every kind of exit the Pod's RAM read back as zeros.</p>
   <h2>Not built yet</h2>
-  <p><code>kyron.cfg</code>, pin manager, file system, Settings app, app signing, app permissions, WebAssembly apps, updates and the ESP32-S3 board.</p>
-  <div class="foot"><span>KyronOS Guide</span><span>3</span></div>
+  <p><code>embrin.cfg</code>, pin manager, file system, Settings app, app signing, app permissions, WebAssembly apps, updates and the ESP32-S3 board.</p>
+  <div class="foot"><span>EmbrinOS Guide</span><span>3</span></div>
 </section>
 
 <section class="page">
@@ -156,7 +156,7 @@ svg .b { font-weight: 700; }
     <tr><td>Photos</td><td>11</td><td>Shows a picture stored with the app</td></tr>
     <tr><td>Dice</td><td>12</td><td>Tap to roll two dice. Not preinstalled: add it from the Menu</td></tr>
   </table>
-  <div class="foot"><span>KyronOS Guide</span><span>4</span></div>
+  <div class="foot"><span>EmbrinOS Guide</span><span>4</span></div>
 </section>
 
 <section class="page">
@@ -177,9 +177,9 @@ svg .b { font-weight: 700; }
     <tr><td>SD card</td><td>FAT16 or FAT32, in the board's slot</td></tr>
     <tr><td>USB drive</td><td>FAT16 or FAT32, on the micro-USB connector CN1 with an OTG adapter</td></tr>
   </table>
-  <p>Before writing, KyronOS checks the file's format, CPU, KGate version, size and checksum. An app is moved to wherever there is room, and you are asked before it replaces an older copy. The Menu shows the free room.</p>
+  <p>Before writing, EmbrinOS checks the file's format, CPU, KGate version, size and checksum. An app is moved to wherever there is room, and you are asked before it replaces an older copy. The Menu shows the free room.</p>
   <p class="note">Screens 2 to 4 were captured with a test disk image. Reading a real card or drive has not been tried yet. exFAT, usual for cards over 32 GB, is not supported.</p>
-  <div class="foot"><span>KyronOS Guide</span><span>5</span></div>
+  <div class="foot"><span>EmbrinOS Guide</span><span>5</span></div>
 </section>
 
 <section class="page">
@@ -196,7 +196,7 @@ svg .b { font-weight: 700; }
     <figure><div class="screen"><img src="img/memory.png" alt=""></div><figcaption><b>Memory Match</b></figcaption></figure>
     <figure><div class="screen"><img src="img/stars.png" alt=""></div><figcaption><b>Star Dodge</b></figcaption></figure>
   </div>
-  <div class="foot"><span>KyronOS Guide</span><span>6</span></div>
+  <div class="foot"><span>EmbrinOS Guide</span><span>6</span></div>
 </section>
 
 <section class="page">
@@ -222,7 +222,7 @@ if (kg_sensor(KG_SENSOR_CHIP, &amp;chip) == 0) {
     <tr><td><code>KG_SENSOR_CONTROLS</code></td><td><code>kg_controls_t</code></td><td>One bit per direction, OK and button</td></tr>
   </table>
   <p class="note">The board has no motion, room temperature, humidity or pressure sensor. The microphone and the physical joystick still need checking by hand.</p>
-  <div class="foot"><span>KyronOS Guide</span><span>7</span></div>
+  <div class="foot"><span>EmbrinOS Guide</span><span>7</span></div>
 </section>
 
 <section class="page">
@@ -255,23 +255,23 @@ if (kg_sensor(KG_SENSOR_CHIP, &amp;chip) == 0) {
     <tr><td>Stack</td><td>a local variable inside a function</td><td>Freed when the function returns</td></tr>
     <tr><td>Heap</td><td><code>malloc(size)</code>, <code>free(pointer)</code></td><td>Until freed or the Pod ends</td></tr>
   </table>
-  <p class="note">Before a Pod starts and after it ends, KyronOS writes zeros over the whole 256 KB RAM area and the 1 MB frame. The full standard is in <code>docs/POD_STRUCTURE.md</code>.</p>
-  <div class="foot"><span>KyronOS Guide</span><span>8</span></div>
+  <p class="note">Before a Pod starts and after it ends, EmbrinOS writes zeros over the whole 256 KB RAM area and the 1 MB frame. The full standard is in <code>docs/POD_STRUCTURE.md</code>.</p>
+  <div class="foot"><span>EmbrinOS Guide</span><span>8</span></div>
 </section>
 
 <section class="page">
-  <div class="kicker">8 &middot; KyronOS structure</div>
-  <h1>What KyronOS is made of, and how big it is</h1>
+  <div class="kicker">8 &middot; EmbrinOS structure</div>
+  <h1>What EmbrinOS is made of, and how big it is</h1>
   <p class="lead">About 116 KB of internal flash and 150 KB of internal RAM, of which 117 KB is its code.</p>
-  <svg viewBox="0 0 660 350" role="img" aria-label="Where KyronOS and Pods live in each memory">
+  <svg viewBox="0 0 660 350" role="img" aria-label="Where EmbrinOS and Pods live in each memory">
     <text class="b" x="0" y="14" font-size="12">Internal flash, 2 MB</text>
     <text class="b" x="170" y="14" font-size="12">Internal RAM</text>
     <text class="b" x="340" y="14" font-size="12">External QSPI flash, 128 MB</text>
     <text class="b" x="510" y="14" font-size="12">SDRAM, 32 MB</text>
     <rect class="fn" x="0" y="24" width="150" height="200" rx="8"/><text class="b" x="10" y="43" font-size="11.5">Not used by us</text><text class="q" x="10" y="60">earlier firmware,</text><text class="q" x="10" y="75">kept, never runs</text>
-    <rect class="fb" x="0" y="230" width="150" height="70" rx="8"/><text class="b" x="10" y="249" font-size="11.5">KyronOS, 116 KB</text><text class="q" x="10" y="266">of a 256 KB area</text><text class="q" x="10" y="281">at 0x081C0000</text>
-    <rect class="fb" x="170" y="24" width="150" height="56" rx="8"/><text class="b" x="180" y="43" font-size="11.5">DTCM 128 KB</text><text class="q" x="180" y="60">KyronOS data: 33 KB</text>
-    <rect class="fb" x="170" y="86" width="150" height="72" rx="8"/><text class="b" x="180" y="105" font-size="11.5">AXI lower 256 KB</text><text class="q" x="180" y="122">KyronOS code, copied</text><text class="q" x="180" y="137">at power-up: 117 KB</text>
+    <rect class="fb" x="0" y="230" width="150" height="70" rx="8"/><text class="b" x="10" y="249" font-size="11.5">EmbrinOS, 116 KB</text><text class="q" x="10" y="266">of a 256 KB area</text><text class="q" x="10" y="281">at 0x081C0000</text>
+    <rect class="fb" x="170" y="24" width="150" height="56" rx="8"/><text class="b" x="180" y="43" font-size="11.5">DTCM 128 KB</text><text class="q" x="180" y="60">EmbrinOS data: 33 KB</text>
+    <rect class="fb" x="170" y="86" width="150" height="72" rx="8"/><text class="b" x="180" y="105" font-size="11.5">AXI lower 256 KB</text><text class="q" x="180" y="122">EmbrinOS code, copied</text><text class="q" x="180" y="137">at power-up: 117 KB</text>
     <rect class="fg" x="170" y="164" width="150" height="72" rx="8"/><text class="b" x="180" y="183" font-size="11.5">AXI upper 256 KB</text><text class="q" x="180" y="200">the running Pod:</text><text class="q" x="180" y="215">stack, data, heap</text>
     <rect class="fn" x="170" y="242" width="150" height="58" rx="8"/><text class="b" x="180" y="261" font-size="11.5">D2, D3, ITCM</text><text class="q" x="180" y="278">sensor buffers; rest free</text>
     <rect class="fg" x="340" y="24" width="150" height="110" rx="8"/><text class="b" x="350" y="43" font-size="11.5">Apps: 15.75 MB</text><text class="q" x="350" y="60">126 blocks of 128 KB</text><text class="q" x="350" y="75">at 0x97000000</text><text class="q" x="350" y="90">code runs from here</text>
@@ -283,7 +283,7 @@ if (kg_sensor(KG_SENSOR_CHIP, &amp;chip) == 0) {
     <text class="q" x="0" y="330">Sizes of the current debug build. Boxes are not drawn to scale.</text>
   </svg>
   <table>
-    <tr><th>Part of KyronOS</th><th>Code and constants</th><th>Data</th></tr>
+    <tr><th>Part of EmbrinOS</th><th>Code and constants</th><th>Data</th></tr>
     <tr><td>ST drivers: display, flash, SD, sensors</td><td>51.8 KB</td><td>3.7 KB</td></tr>
     <tr><td>Drawing and fonts</td><td>20.2 KB</td><td>0.1 KB</td></tr>
     <tr><td>USB drive (ST library and glue)</td><td>15.3 KB</td><td>3.0 KB</td></tr>
@@ -295,8 +295,8 @@ if (kg_sensor(KG_SENSOR_CHIP, &amp;chip) == 0) {
     <tr><td>Home</td><td>1.9 KB</td><td>0.1 KB</td></tr>
     <tr><td>Reserved for start-up heap and interrupt stack</td><td></td><td>12 KB</td></tr>
   </table>
-  <p>KyronOS stacks: supervisor 8 KB, heartbeat 1 KB, interrupts 8 KB. All are fixed when it is built.</p>
-  <div class="foot"><span>KyronOS Guide</span><span>9</span></div>
+  <p>EmbrinOS stacks: supervisor 8 KB, heartbeat 1 KB, interrupts 8 KB. All are fixed when it is built.</p>
+  <div class="foot"><span>EmbrinOS Guide</span><span>9</span></div>
 </section>
 
 <section class="page">
@@ -318,18 +318,18 @@ if (kg_sensor(KG_SENSOR_CHIP, &amp;chip) == 0) {
   <h2>Rules for sizes</h2>
   <ul>
     <li>Stack + data + bss + heap must be 256 KB or less. With the 16 KB default stack, 240 KB is left.</li>
-    <li>The stack size is a multiple of 8. KyronOS rejects less than 1 KB; use 4 KB or more if you format text.</li>
+    <li>The stack size is a multiple of 8. EmbrinOS rejects less than 1 KB; use 4 KB or more if you format text.</li>
     <li>Memory is granted in steps of 32, 64, 128 or 256 KB. A Pod with the defaults is granted 64 KB.</li>
     <li>In the build script, <code>STACK 0</code> or <code>HEAP 0</code> means the default of 16 KB.</li>
-    <li>If a Pod does not fit, the build fails; KyronOS also checks each image before running it.</li>
+    <li>If a Pod does not fit, the build fails; EmbrinOS also checks each image before running it.</li>
   </ul>
   <h2>Room for apps</h2>
   <p>15.75 MB of flash, in 128 KB blocks. With the 13 apps of this guide, 14.1 MB is free and the largest app that fits is 12 MB; with nothing installed it is 14 MB. The Menu shows both figures.</p>
-<pre>kyron_add_pod(game NAME "Game" PLACE 13 ICON icon.png
+<pre>embrin_add_pod(game NAME "Game" PLACE 13 ICON icon.png
               STACK 32768 HEAP 131072 SOURCES src/main.c)</pre>
   <p>A stack overflow stops the Pod. A <code>malloc</code> beyond the heap returns <code>NULL</code>, so check it.</p>
   <p class="note">The stack each app really uses has not been measured; 16 KB is a generous default.</p>
-  <div class="foot"><span>KyronOS Guide</span><span>10</span></div>
+  <div class="foot"><span>EmbrinOS Guide</span><span>10</span></div>
 </section>
 
 <section class="page">
@@ -363,7 +363,7 @@ if (kg_sensor(KG_SENSOR_CHIP, &amp;chip) == 0) {
     <tr><td>Closed or stopped</td><td>unchanged</td><td>256 KB wiped</td><td>1 MB wiped</td></tr>
     <tr><td>Uninstalled</td><td>place erased</td><td>none</td><td>none</td></tr>
   </table>
-  <div class="foot"><span>KyronOS Guide</span><span>11</span></div>
+  <div class="foot"><span>EmbrinOS Guide</span><span>11</span></div>
 </section>
 
 <section class="page">
@@ -380,7 +380,7 @@ project(counter_pod C)
 set(CMAKE_C_STANDARD 11)
 
 include(${CMAKE_CURRENT_SOURCE_DIR}/../../sdk/pod.cmake)
-kyron_add_pod(counter NAME "Counter" PLACE 13 ICON icon.png SOURCES src/main.c)
+embrin_add_pod(counter NAME "Counter" PLACE 13 ICON icon.png SOURCES src/main.c)
 target_link_libraries(counter PRIVATE m)</pre>
   <ol start="4"><li>Write <code>src/main.c</code>. The app starts at <code>pod_main</code>:</li></ol>
 <pre>#include &lt;stdio.h&gt;
@@ -408,7 +408,7 @@ int pod_main(void)
     <li>Press reset. The new icon appears on Home.</li>
   </ol>
   <p>For bigger stacks or heaps add <code>STACK 32768 HEAP 65536</code> before <code>SOURCES</code>.</p>
-  <div class="foot"><span>KyronOS Guide</span><span>12</span></div>
+  <div class="foot"><span>EmbrinOS Guide</span><span>12</span></div>
 </section>
 
 <section class="page">
@@ -439,17 +439,17 @@ int pod_main(void)
     <tr><td><code>kg_sensor(id, out)</code></td><td>Reads a sensor</td></tr>
   </table>
   <p class="note">A Pod that makes no call for 5 seconds is stopped. It can only touch its own memory, and nothing it holds survives after it closes.</p>
-  <div class="foot"><span>KyronOS Guide</span><span>13</span></div>
+  <div class="foot"><span>EmbrinOS Guide</span><span>13</span></div>
 </section>
 
 <section class="page">
   <div class="kicker">13 &middot; Device drivers</div>
   <h1>Using device drivers from a Pod</h1>
-  <p class="lead">A Pod never touches hardware. It asks KyronOS with a system call, and KyronOS runs the driver for it.</p>
-  <svg viewBox="0 0 660 218" role="img" aria-label="A Pod function becomes a system call, KyronOS checks it and calls the driver">
+  <p class="lead">A Pod never touches hardware. It asks EmbrinOS with a system call, and EmbrinOS runs the driver for it.</p>
+  <svg viewBox="0 0 660 218" role="img" aria-label="A Pod function becomes a system call, EmbrinOS checks it and calls the driver">
     <rect class="fg" x="0" y="0" width="200" height="86" rx="10"/><text class="b" x="14" y="26">Your Pod</text><text class="q" x="14" y="48">kg_sensor(id, &amp;value)</text><text class="q" x="14" y="68">runs unprivileged</text>
     <path class="line" d="M200 43h24"/><path d="M222 38l9 5-9 5z" fill="#6e6e73"/>
-    <rect class="fb" x="232" y="0" width="200" height="86" rx="10"/><text class="b" x="246" y="26">KGate, in KyronOS</text><text class="q" x="246" y="48">checks the call number</text><text class="q" x="246" y="68">and every pointer</text>
+    <rect class="fb" x="232" y="0" width="200" height="86" rx="10"/><text class="b" x="246" y="26">KGate, in EmbrinOS</text><text class="q" x="246" y="48">checks the call number</text><text class="q" x="246" y="68">and every pointer</text>
     <path class="line" d="M432 43h24"/><path d="M454 38l9 5-9 5z" fill="#6e6e73"/>
     <rect class="fo" x="464" y="0" width="196" height="86" rx="10"/><text class="b" x="478" y="26">Driver, in the port</text><text class="q" x="478" y="48">port_sensor_read()</text><text class="q" x="478" y="68">talks to the hardware</text>
     <rect class="fn" x="0" y="112" width="660" height="104" rx="10"/>
@@ -470,7 +470,7 @@ int pod_main(void)
     <tr><td>Clock</td><td><code>kg_time_ms</code>, <code>kg_sleep_ms</code></td><td></td></tr>
   </table>
   <p class="note">No calls yet for flash storage, SD card, USB, network, GPIO pins, UART input, I2C, SPI or CAN.</p>
-  <div class="foot"><span>KyronOS Guide</span><span>14</span></div>
+  <div class="foot"><span>EmbrinOS Guide</span><span>14</span></div>
 </section>
 
 <section class="page">
@@ -506,18 +506,18 @@ int pod_main(void)
     <li>A sensor starts on first use and is shut down when the Pod ends.</li>
     <li>Make a call at least every 5 seconds, or the Pod is stopped.</li>
   </ul>
-  <h2>Adding a new device (changes KyronOS)</h2>
+  <h2>Adding a new device (changes EmbrinOS)</h2>
   <table>
     <tr><th>Step</th><th>Where</th><th>What to add</th></tr>
-    <tr><td>1</td><td><code>kernel/include/kyron/port.h</code></td><td>A driver function, at the end</td></tr>
+    <tr><td>1</td><td><code>kernel/include/embrin/port.h</code></td><td>A driver function, at the end</td></tr>
     <tr><td>2</td><td><code>hardware/stm32h747-disco/src/</code></td><td>The driver. Start it on first use; stop it when the Pod ends</td></tr>
-    <tr><td>3</td><td><code>kernel/include/kyron/kgate.h</code></td><td>A new call number at the end; raise the minor version</td></tr>
+    <tr><td>3</td><td><code>kernel/include/embrin/kgate.h</code></td><td>A new call number at the end; raise the minor version</td></tr>
     <tr><td>4</td><td><code>kernel/services/kgate/kgate.c</code></td><td>Handle the call and check every pointer and length</td></tr>
     <tr><td>5</td><td><code>user/sdk/src/kgate_arm.c</code></td><td>The C function Pods call</td></tr>
     <tr><td>6</td><td><code>tests/</code>, then the board</td><td>Test good and bad arguments</td></tr>
   </table>
   <p>A new sensor needs no new call number: add an id and a structure to <code>kgate.h</code>, its size to <code>pod_sensor</code> in <code>kgate.c</code>, and read it in <code>port_sensor_read</code>. Never renumber or change an existing call: installed Pods depend on it.</p>
-  <div class="foot"><span>KyronOS Guide</span><span>15</span></div>
+  <div class="foot"><span>EmbrinOS Guide</span><span>15</span></div>
 </section>
 
 <section class="page">
@@ -526,7 +526,7 @@ int pod_main(void)
   <p class="lead">This is the whole device driver library of a Pod: 11 calls, KGate version 0.4.</p>
   <table>
     <tr><th>No.</th><th>C function</th><th>What it does and returns</th><th>Since</th></tr>
-    <tr><td>0</td><td><code>uint32_t kg_version(void)</code></td><td>KyronOS KGate version, (major &lt;&lt; 16) | minor</td><td>0.1</td></tr>
+    <tr><td>0</td><td><code>uint32_t kg_version(void)</code></td><td>EmbrinOS KGate version, (major &lt;&lt; 16) | minor</td><td>0.1</td></tr>
     <tr><td>1</td><td><code>uint32_t kg_time_ms(void)</code></td><td>Milliseconds since start-up</td><td>0.1</td></tr>
     <tr><td>2</td><td><code>void kg_sleep_ms(uint32_t ms)</code></td><td>Sleeps; at most 60,000 ms per call</td><td>0.1</td></tr>
     <tr><td>3</td><td><code>int32_t kg_log(const char *text, uint32_t len)</code></td><td>Serial log; at most 100 bytes. 0 or &minus;1</td><td>0.1</td></tr>
@@ -547,20 +547,20 @@ int pod_main(void)
   <h2>In a Pod project</h2>
   <table>
     <tr><th>File</th><th>Holds</th></tr>
-    <tr><td>kernel/include/kyron/kgate.h</td><td>The calls, structures and constants (next pages)</td></tr>
+    <tr><td>kernel/include/embrin/kgate.h</td><td>The calls, structures and constants (next pages)</td></tr>
     <tr><td>user/sdk/src/kgate_arm.c</td><td>The call instructions; linked into every Pod</td></tr>
     <tr><td>user/sdk/gfx/pg.h, pg.c</td><td>Drawing library built on these calls</td></tr>
   </table>
-  <div class="foot"><span>KyronOS Guide</span><span>16</span></div>
+  <div class="foot"><span>EmbrinOS Guide</span><span>16</span></div>
 </section>
 
 <section class="page">
   <div class="kicker">15 &middot; Library copy</div>
   <h1>kgate.h</h1>
-  <p><code>kernel/include/kyron/kgate.h</code></p>
+  <p><code>kernel/include/embrin/kgate.h</code></p>
 <pre class="listing">/* KGate API: the only way a Pod reaches the kernel. Versioned and append-only (GATE-05). */
-#ifndef KYRON_KGATE_H
-#define KYRON_KGATE_H
+#ifndef EMBRIN_KGATE_H
+#define EMBRIN_KGATE_H
 
 #include &lt;stdint.h&gt;
 
@@ -619,13 +619,13 @@ typedef struct {
     uint16_t reserved; /* 0 */
     uint32_t pixels;   /* address of the first pixel, in the Pod's RAM or code */
 } kg_blit_t;</pre>
-  <div class="foot"><span>KyronOS Guide</span><span>17</span></div>
+  <div class="foot"><span>EmbrinOS Guide</span><span>17</span></div>
 </section>
 
 <section class="page">
   <div class="kicker">15 &middot; Library copy</div>
   <h1>kgate.h (continued)</h1>
-  <p><code>kernel/include/kyron/kgate.h</code></p>
+  <p><code>kernel/include/embrin/kgate.h</code></p>
 <pre class="listing">/* Fields of the kg_touch() result. The press counter changes with every new touch. */
 #define KG_TOUCH_DOWN(t) ((t) &gt;&gt; 31)
 #define KG_TOUCH_PRESS(t) (((t) &gt;&gt; 24) &amp; 0x7FU)
@@ -664,7 +664,7 @@ uint32_t kg_touch(void);
 int32_t kg_sensor(uint32_t id, void *out);
 
 #endif</pre>
-  <div class="foot"><span>KyronOS Guide</span><span>18</span></div>
+  <div class="foot"><span>EmbrinOS Guide</span><span>18</span></div>
 </section>
 
 <section class="page">
@@ -673,13 +673,13 @@ int32_t kg_sensor(uint32_t id, void *out);
   <p><code>user/sdk/gfx/pg.h</code></p>
 <pre class="listing">/* Pod graphics: anti-aliased drawing into the Pod's frame in SDRAM, sent to the screen with
  * one system call. Lettering is Inter (SIL OFL), stored as distance fields. */
-#ifndef KYRON_PG_H
-#define KYRON_PG_H
+#ifndef EMBRIN_PG_H
+#define EMBRIN_PG_H
 
 #include &lt;stdbool.h&gt;
 #include &lt;stdint.h&gt;
 
-#include "kyron/kgate.h"
+#include "embrin/kgate.h"
 
 #define PG_W 800
 #define PG_H 432
@@ -736,7 +736,7 @@ pg_touch_t pg_frame(uint32_t period_ms);
 uint32_t pg_random(uint32_t limit);
 
 #endif</pre>
-  <div class="foot"><span>KyronOS Guide</span><span>19</span></div>
+  <div class="foot"><span>EmbrinOS Guide</span><span>19</span></div>
 </section>
 
 <section class="page">
@@ -756,7 +756,7 @@ uint32_t pg_random(uint32_t limit);
   <h2>Memory map</h2>
   <table>
     <tr><th>Address</th><th>Used for</th></tr>
-    <tr><td><code>0x081C0000</code></td><td>KyronOS in internal flash (copied to RAM at power-up)</td></tr>
+    <tr><td><code>0x081C0000</code></td><td>EmbrinOS in internal flash (copied to RAM at power-up)</td></tr>
     <tr><td><code>0x24000000</code></td><td>System code, running (lower 256 KB of AXI SRAM; about 88 KB used)</td></tr>
     <tr><td><code>0x24040000</code></td><td>RAM of the running Pod (upper 256 KB of AXI SRAM)</td></tr>
     <tr><td><code>0x20000000</code></td><td>System data and stacks (128 KB DTCM)</td></tr>
@@ -774,7 +774,7 @@ uint32_t pg_random(uint32_t limit);
     <tr><td>&ldquo;Was stopped&rdquo; on Home</td><td>The log shows the fault and address</td></tr>
   </table>
   <p class="note">There are no app permissions or signatures yet, so any installed app can use the microphone.</p>
-  <div class="foot"><span>KyronOS Guide</span><span>20</span></div>
+  <div class="foot"><span>EmbrinOS Guide</span><span>20</span></div>
 </section>
 
 </body>

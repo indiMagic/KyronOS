@@ -1,4 +1,4 @@
-/* Start-up code for KyronOS in internal flash. The firmware is linked to run from RAM, so this
+/* Start-up code for EmbrinOS in internal flash. The firmware is linked to run from RAM, so this
  * copies the image (included below) to AXI SRAM and starts it as a reset would. */
     .syntax unified
     .cpu cortex-m7
@@ -7,7 +7,7 @@
     .section .isr_vector, "a"
     .word 0x20020000          /* stack: end of DTCM */
     .word start
-    .ascii "KYRONBOOT"        /* lets flash.ps1 recognise its own area */
+    .ascii "EMBRINBOOT"        /* lets flash.ps1 recognise its own area */
     .balign 1024
 
     .text
@@ -35,6 +35,6 @@ start:
     .section .image, "a"
     .balign 8
 image:
-    .incbin "kyronos.bin"
+    .incbin "embrinos.bin"
     .balign 8
 image_end:

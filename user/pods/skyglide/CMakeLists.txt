@@ -12,6 +12,6 @@ add_custom_command(OUTPUT ${art_c}
     DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/make_art.py
     VERBATIM)
 
-kyron_add_pod(skyglide NAME "Skyglide" PLACE 16 ICON icon.png SOURCES src/main.c ${art_c})
+embrin_add_pod(skyglide NAME "Skyglide" PLACE 16 ICON icon.png SOURCES src/main.c ${art_c})
 target_include_directories(skyglide PRIVATE src)
 target_link_libraries(skyglide PRIVATE m)

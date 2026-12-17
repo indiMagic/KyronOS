@@ -1,6 +1,6 @@
 /* STM32H747I-DISCO start-up: clock, log, SDRAM and sandbox, then the kernel. Runs from RAM. */
 #include "board.h"
-#include "kyron/kernel.h"
+#include "embrin/kernel.h"
 #include "port_stm32.h"
 
 extern uint32_t g_pfnVectors[]; /* vector table in the startup file */
@@ -17,7 +17,7 @@ int main(void)
     board_uart_init();
 
     board_log(" ");
-    board_log("KyronOS - STM32H747I-DISCO - built %s %s", __DATE__, __TIME__);
+    board_log("EmbrinOS - STM32H747I-DISCO - built %s %s", __DATE__, __TIME__);
     board_log("Running from RAM");
     board_log("CPU %lu MHz%s", (unsigned long)(HAL_RCC_GetSysClockFreq() / 1000000U),
               pll_ok ? "" : " (WARNING: PLL setup failed)");

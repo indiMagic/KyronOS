@@ -1,6 +1,6 @@
 /* KGate API: the only way a Pod reaches the kernel. Versioned and append-only (GATE-05). */
-#ifndef KYRON_KGATE_H
-#define KYRON_KGATE_H
+#ifndef EMBRIN_KGATE_H
+#define EMBRIN_KGATE_H
 
 #include <stdint.h>
 

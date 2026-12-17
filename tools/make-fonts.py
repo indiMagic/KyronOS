@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turns the Inter font (SIL OFL, see third_party/Inter) into the C tables KyronOS draws with.
+"""Turns the Inter font (SIL OFL, see third_party/Inter) into the C tables EmbrinOS draws with.
 
     python tools/make-fonts.py Inter.ttf
 

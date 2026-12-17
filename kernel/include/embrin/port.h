@@ -1,6 +1,6 @@
 /* Driver interface: what every port provides to the kernel. Versioned and append-only. */
-#ifndef KYRON_PORT_H
-#define KYRON_PORT_H
+#ifndef EMBRIN_PORT_H
+#define EMBRIN_PORT_H
 
 #include <stdbool.h>
 #include <stdint.h>

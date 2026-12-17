@@ -3,7 +3,7 @@
 #include <stddef.h>
 #include <string.h>
 
-#include "kyron/kgate.h"
+#include "embrin/kgate.h"
 
 #define MIN_STACK 1024U
 

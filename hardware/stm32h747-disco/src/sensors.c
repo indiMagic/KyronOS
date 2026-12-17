@@ -4,8 +4,8 @@
 #include <string.h>
 
 #include "board.h"
-#include "kyron/kgate.h"
-#include "kyron/port.h"
+#include "embrin/kgate.h"
+#include "embrin/port.h"
 #include "memmap.h"
 
 #define PDM_WORDS 8192U /* 64 ms of microphone bits */

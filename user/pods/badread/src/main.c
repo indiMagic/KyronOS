@@ -1,5 +1,5 @@
 /* Sandbox test: reads kernel memory and must be stopped (NFR-08). */
-#include "kyron/kgate.h"
+#include "embrin/kgate.h"
 
 int pod_main(void)
 {

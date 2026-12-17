@@ -1,7 +1,7 @@
 /* Read-only FAT16 and FAT32, enough to find and load files on a card or drive.
  * Names are shown in ASCII. Plain C, tested on the PC. */
-#ifndef KYRON_FAT_H
-#define KYRON_FAT_H
+#ifndef EMBRIN_FAT_H
+#define EMBRIN_FAT_H
 
 #include <stdbool.h>
 #include <stdint.h>

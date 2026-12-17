@@ -1,21 +1,21 @@
-# KyronOS — instructions for Claude
+# EmbrinOS — instructions for Claude
 
-KyronOS is a lightweight operating system for microcontrollers. Hardware drivers live in the firmware (internal flash) and are switched on or off at boot by `kyron.cfg` on external flash. Apps ("Pods") are installed on external flash, shown as icons on a home screen, and run one at a time in a sandbox.
+EmbrinOS is a lightweight operating system for microcontrollers. Hardware drivers live in the firmware (internal flash) and are switched on or off at boot by `embrin.cfg` on external flash. Apps ("Pods") are installed on external flash, shown as icons on a home screen, and run one at a time in a sandbox.
 
-The full specification is `docs/KyronOS_SRS.pdf` (KY-SRS-001 v2.0). Requirement IDs such as `CFG-04` refer to it. When a task names an ID, read that section first.
+The full specification is `docs/KyronOS_SRS.pdf` (KY-SRS-001 v2.0). Requirement IDs such as `CFG-04` refer to it. The system was called KyronOS before; the SRS still uses that name (and `kyron.cfg`). When a task names an ID, read that section first.
 
 ## Architecture rules (never break these)
 
 1. **Three layers: hardware -> kernel -> user programs.**
    - `hardware/<board>/` holds ALL hardware-specific code: drivers, pin map, CPU hooks, linker files, vendor SDK use.
-   - `kernel/` is identical for every board. It must not include vendor headers (`stm32h7xx*.h`, `esp_*.h`, `driver/*.h`) or touch registers. It calls only the driver interface in `kernel/include/kyron/`.
+   - `kernel/` is identical for every board. It must not include vendor headers (`stm32h7xx*.h`, `esp_*.h`, `driver/*.h`) or touch registers. It calls only the driver interface in `kernel/include/embrin/`.
    - Pods talk only to the kernel through KGate.
 2. **The kernel is built on FreeRTOS** through a thin OS abstraction in `kernel/os/`. On ESP32-S3 this is ESP-IDF's FreeRTOS (Wi-Fi/BLE need it).
 3. **The driver interface and the KGate API are versioned and append-only.** Never change or remove an existing function. Add new ones at the end and bump the minor version.
 4. **Disabled drivers use zero RAM.** A driver allocates buffers, tasks and DMA only in its start function, never statically.
 5. **Pin ownership goes through the pin manager.** No driver configures a pin it was not granted.
-6. **Core drivers** (external flash, display, touch) always start before `kyron.cfg` is read and can never be disabled.
-7. **Only the Settings Pod writes `kyron.cfg`.** Writes go to the second copy and then switch over (two copies plus checksum).
+6. **Core drivers** (external flash, display, touch) always start before `embrin.cfg` is read and can never be disabled.
+7. **Only the Settings Pod writes `embrin.cfg`.** Writes go to the second copy and then switch over (two copies plus checksum).
 8. **No fixed addresses in the kernel.** Framebuffers, Pod slots and heaps come from the port's memory map.
 
 ## Boards
@@ -39,7 +39,7 @@ The full specification is `docs/KyronOS_SRS.pdf` (KY-SRS-001 v2.0). Requirement 
 
 - **STM32 SDRAM is execute-never in the default Cortex-M7 memory map.** A native Pod slot in SDRAM needs an MPU region that allows execution (POD-06).
 - **STM32 D-cache:** every DMA buffer is either non-cacheable or explicitly cleaned or invalidated (GFX-06). Most "random pixel" bugs come from this.
-- **STM32 display:** support both NT35510 and OTM8009A. Select by `kyron.cfg` (`panel = auto`) or detect at boot (DRV-02).
+- **STM32 display:** support both NT35510 and OTM8009A. Select by `embrin.cfg` (`panel = auto`) or detect at boot (DRV-02).
 - **ESP32-S3 display:** use the RGB driver's bounce-buffer mode with buffers in internal SRAM (GFX-04). Flash writes can make the display drift, so show a static progress screen during installs, updates and config saves (GFX-05).
 - **ESP32-S3 PSRAM bandwidth** is shared between the CPU and display DMA. Keep heavy copying out of the frame loop.
 
@@ -51,7 +51,7 @@ The full specification is `docs/KyronOS_SRS.pdf` (KY-SRS-001 v2.0). Requirement 
 4. **Every change to `kernel/` must still build for both ports.**
 5. **Commit messages start with the requirement IDs**, e.g. `CFG-04: two-copy config storage`.
 6. **You cannot see the hardware.** Ask for UART logs, screen descriptions or photos when behaviour on a board matters, and add clear log lines to help with that.
-7. **Prefer small, readable C (C11).** Use no dynamic allocation in interrupt handlers. Every public function in `kernel/include/kyron/` gets a one-line comment.
+7. **Prefer small, readable C (C11).** Use no dynamic allocation in interrupt handlers. Every public function in `kernel/include/embrin/` gets a one-line comment.
 8. **Do not add third-party libraries** beyond FreeRTOS, WAMR, LittleFS and the ST USB Host library (STM32 port only) without asking.
 
 ## Repository layout
@@ -60,7 +60,7 @@ The full specification is `docs/KyronOS_SRS.pdf` (KY-SRS-001 v2.0). Requirement 
 hardware/<board>/  all device drivers, pin map, CPU hooks, linker files, vendor SDK, board scripts
 kernel/            identical core (no vendor headers)
   services/        home, manage (the Menu), graphics, storage, kgate
-  include/kyron/   driver interface + KGate API + Pod header
+  include/embrin/   driver interface + KGate API + Pod header
 user/              everything written on top of the OS
   pods/            apps
   sdk/             Pod SDK: linker script, start-up, drawing library
@@ -80,11 +80,11 @@ Fill these in as the build is created and keep them up to date:
 
 - STM32 build (in `hardware/stm32h747-disco`): `cmake --preset debug`, then `cmake --build --preset debug`
 - STM32 load and run from RAM: `hardware/stm32h747-disco/run-ram.ps1`; serial log: `monitor.ps1`. Do not write flash or option bytes without asking: the board has existing firmware in both banks.
-- STM32 start at power-up: `hardware/stm32h747-disco/flash.ps1` writes KyronOS to `0x081C0000` and sets BOOT_CM7_ADD0 there and BCM4=0 (`-Undo` restores `0x08000000` and BCM4=1).
+- STM32 start at power-up: `hardware/stm32h747-disco/flash.ps1` writes EmbrinOS to `0x081C0000` and sets BOOT_CM7_ADD0 there and BCM4=0 (`-Undo` restores `0x08000000` and BCM4=1).
 - ESP32-S3 build, flash and monitor: _TBD (`idf.py` in `hardware/esp32s3-lcd43`)_
 - Host tests: `python -m unittest discover tests`, and compile and run `tests/test_pod_image.c` and `tests/test_graphics.c` (commands at the top of each file)
 - Build and install Pods into QSPI flash: `hardware/stm32h747-disco/install-pod.ps1 [-Pods hello]`. It only writes flash blocks that are blank or hold the Pod being replaced; the last 256 KB of the QSPI flash is never written.
 
 ## Current milestone
 
-STM32 only for now (no ESP32-S3 work). Kernel, SDRAM, display, touch, Home work from RAM. Pods execute from QSPI flash; a full QSPI backup is beside the repo. Next: LittleFS, then kyron.cfg. Update this line as milestones complete (SRS section 9.4).
+STM32 only for now (no ESP32-S3 work). Kernel, SDRAM, display, touch, Home work from RAM. Pods execute from QSPI flash; a full QSPI backup is beside the repo. Next: LittleFS, then embrin.cfg. Update this line as milestones complete (SRS section 9.4).

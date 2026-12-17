@@ -1,5 +1,5 @@
 /* Stack test: recurses until its own stack runs out and must be stopped. */
-#include "kyron/kgate.h"
+#include "embrin/kgate.h"
 
 static int down(int depth)
 {

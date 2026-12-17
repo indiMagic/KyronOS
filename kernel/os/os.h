@@ -1,6 +1,6 @@
 /* Thin OS abstraction over FreeRTOS (KRN-03). */
-#ifndef KYRON_OS_H
-#define KYRON_OS_H
+#ifndef EMBRIN_OS_H
+#define EMBRIN_OS_H
 
 #include <stdbool.h>
 #include <stddef.h>

@@ -1,6 +1,6 @@
 /* What a port calls in the kernel. */
-#ifndef KYRON_KERNEL_H
-#define KYRON_KERNEL_H
+#ifndef EMBRIN_KERNEL_H
+#define EMBRIN_KERNEL_H
 
 #include <stdint.h>
 

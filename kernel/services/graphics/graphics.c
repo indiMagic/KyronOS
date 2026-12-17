@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 #include "font/fonts.h"
-#include "kyron/port.h"
+#include "embrin/port.h"
 
 /* The rows drawn since the last present: [dirty_top, dirty_end). */
 static int dirty_top, dirty_end;

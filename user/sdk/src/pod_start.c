@@ -3,8 +3,8 @@
 #include <string.h>
 #include <sys/types.h>
 
-#include "kyron/kgate.h"
-#include "kyron/pod.h"
+#include "embrin/kgate.h"
+#include "embrin/pod.h"
 
 /* Provided by pod.ld; only their addresses are meaningful. */
 extern char __pod_flash_addr[], __pod_image_size[], __pod_ram_addr[], __pod_ram_size[];

@@ -5,7 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "kyron/kgate.h"
+#include "embrin/kgate.h"
 #include "pod_image.h"
 
 #define FLASH 0x97000000U
