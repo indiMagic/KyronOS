@@ -42,5 +42,17 @@ void port_sensors_stop(void);
 void port_display_present_rows(uint16_t y, uint16_t rows);
 /* Returns the area a running Pod gets, besides its RAM, to draw its frame in. */
 void port_pod_frame(uint8_t **base, uint32_t *size);
+/* Erases one Pod place. Refuses a place that holds anything but a Pod. No Pod may be running. */
+bool port_pod_store_erase(uint32_t index);
+/* Erases a place, writes a Pod image there and reads it back. Same rule as above. */
+bool port_pod_store_write(uint32_t index, const uint8_t *image, uint32_t size);
+/* Number of places Pods can be installed from, such as a memory card. */
+uint32_t port_media_count(void);
+/* The name of a source, for the screen. */
+const char *port_media_name(uint32_t media);
+/* Makes a source ready; returns NULL, or why it cannot be used. */
+const char *port_media_open(uint32_t media);
+/* Reads one 512-byte sector of an opened source. */
+bool port_media_read(uint32_t media, uint32_t sector, uint8_t *buffer);
 
 #endif

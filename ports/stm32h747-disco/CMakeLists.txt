@@ -22,6 +22,14 @@ add_executable(kyronos
     src/display.c
     src/console.c
     src/flash.c
+    src/media.c
+    ../../services/storage/fat.c
+    ../../services/manage/manage.c
+    vendor/bsp/STM32H747I-DISCO/stm32h747i_discovery_sd.c
+    vendor/hal/src/stm32h7xx_hal_sd.c
+    vendor/hal/src/stm32h7xx_hal_sd_ex.c
+    vendor/hal/src/stm32h7xx_ll_sdmmc.c
+    vendor/hal/src/stm32h7xx_ll_delayblock.c
     vendor/bsp/STM32H747I-DISCO/stm32h747i_discovery_qspi.c
     vendor/bsp/Components/mt25tl01g/mt25tl01g.c
     vendor/hal/src/stm32h7xx_hal_qspi.c
@@ -79,6 +87,8 @@ target_include_directories(kyronos PRIVATE
     ../../services/kgate
     ../../services/graphics
     ../../services/home
+    ../../services/storage
+    ../../services/manage
     ../../third_party/FreeRTOS/include
     ../../third_party/FreeRTOS/portable/GCC/ARM_CM7/r0p1
 )

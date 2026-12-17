@@ -76,3 +76,7 @@ palette in `sdk/gfx/pg.h`.
 
 `kernel/`, `services/`, `include/kyron/` hold no hardware code. `ports/stm32h747-disco/` holds the
 drivers. `sdk/` and `pods/` build apps. `tools/` and `tests/` run on the PC.
+
+## Installing and removing apps on the board
+
+Tap **Menu** at the top right of Home. Uninstall removes an app. Install opens a FAT32 SD card and installs a `.kpod` file from any folder, after checking it. USB drives are not supported yet.

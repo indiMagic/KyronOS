@@ -11,12 +11,13 @@
 #define HOME_MAX_ICONS 32
 #define HOME_PER_PAGE 8
 #define HOME_BAR_HEIGHT 48
+#define HOME_MENU (-2) /* home_input: the Menu button was tapped */
 
 /* Gives Home its Pods: name and KPOD_ICON_SIDE square RGB565 icon of each. */
 void home_set_pods(const char *const *names, const uint16_t *const *icons, int count);
 /* Sets the line above the page dots and ignores the current touch until it is lifted. */
 void home_open(const char *message);
-/* Feeds the touch state and time to Home; returns the Pod that was tapped, or -1. */
+/* Feeds the touch state and time to Home; returns the Pod that was tapped, HOME_MENU or -1. */
 int home_input(bool down, int x, int y, uint32_t now_ms);
 typedef enum {
     HOME_UNCHANGED,

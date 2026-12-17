@@ -89,6 +89,9 @@ int home_page(void) { return page; }
 
 static int tapped(int x, int y)
 {
+    if (y < GRID_TOP - 12 && x >= screen_width() - BUTTON_W) {
+        return HOME_MENU;
+    }
     for (int slot = 0; slot < HOME_PER_PAGE; slot++) {
         int index = page * HOME_PER_PAGE + slot, ix, iy;
         if (index >= pod_count) {
@@ -177,6 +180,7 @@ home_frame_t home_draw(void)
     if (everything) {
         gfx_fill(screen, screen, PAPER);
         gfx_text(screen, 20, 12, "KyronOS", 7, INK, 0);
+        gfx_text(screen, screen.w - 76, 8, "Menu", 4, LINK, 1);
     } else {
         /* While scrolling only the two rows of icons and names are repainted. */
         for (int row = 0; row < HOME_PER_PAGE / COLUMNS; row++) {

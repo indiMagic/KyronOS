@@ -8,6 +8,7 @@
 #include "kgate.h"
 #include "kyron/kernel.h"
 #include "kyron/port.h"
+#include "manage.h"
 #include "os.h"
 #include "pod_image.h"
 
@@ -317,6 +318,23 @@ static void show_home(void)
     gfx_present();
 }
 
+/* The Menu screen: install and uninstall. No Pod runs while the flash is written. */
+static void run_manage(void)
+{
+    port_log("Menu opened");
+    manage_open();
+    for (;;) {
+        if (input_poll() && !manage_tap(touch.x, touch.y)) {
+            break;
+        }
+        manage_draw();
+        os_sleep_ms(TICK_MS);
+    }
+    notice[0] = '\0';
+    scan_pods();
+    load_home();
+}
+
 static void supervisor(void *arg)
 {
     (void)arg;
@@ -340,9 +358,12 @@ static void supervisor(void *arg)
         if (icon >= 0) {
             run_pod(icon_place[icon]);
             show_home();
+        } else if (icon == HOME_MENU) {
+            run_manage();
+            show_home();
         }
         /* While Home moves, frames follow each other; the display update sets the pace. */
-        const home_frame_t frame = icon < 0 ? home_draw() : HOME_UNCHANGED;
+        const home_frame_t frame = icon == -1 ? home_draw() : HOME_UNCHANGED;
         if (frame == HOME_MOVING) {
             gfx_flip();
         } else if (frame == HOME_DRAWN) {

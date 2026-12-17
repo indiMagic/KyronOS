@@ -12,4 +12,7 @@ bool port_display_init(void);
 bool port_touch_init(void);
 void port_console_init(void);
 
+/* Shuts or opens the mapped flash window while the flash is being written. */
+void port_flash_window(bool open);
+
 #endif

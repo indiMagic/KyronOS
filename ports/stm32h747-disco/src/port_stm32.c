@@ -139,6 +139,20 @@ uint32_t port_pod_protect(const void *code, uint32_t bytes, uint32_t wanted_ram)
     return ram_size;
 }
 
+void port_flash_window(bool open)
+{
+    HAL_MPU_Disable();
+    if (open) {
+        region(MPU_REGION_NUMBER2, QSPI_ADDR, MPU_REGION_SIZE_128MB, MPU_REGION_PRIV_RO, false,
+               true);
+    } else {
+        HAL_MPU_DisableRegion(MPU_REGION_NUMBER2); /* region 1 then forbids every access */
+    }
+    HAL_MPU_Enable(MPU_PRIVILEGED_DEFAULT);
+    SCB_CleanInvalidateDCache();
+    SCB_InvalidateICache();
+}
+
 /* Privileged code keeps the default map, with SDRAM and QSPI described as normal memory. */
 void port_sandbox_init(void)
 {

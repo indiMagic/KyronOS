@@ -1,0 +1,56 @@
+/* Sources Pods can be installed from: the microSD slot. USB drives need the ST USB Host
+ * library, which is not part of the project. */
+#include "kyron/port.h"
+#include "stm32h747i_discovery_sd.h"
+
+#define MEDIA_SD 0U
+#define TIMEOUT_MS 1000U
+
+uint32_t port_media_count(void)
+{
+    return 2U;
+}
+
+const char *port_media_name(uint32_t media)
+{
+    return media == MEDIA_SD ? "SD card" : "USB drive";
+}
+
+const char *port_media_open(uint32_t media)
+{
+    static bool started;
+
+    if (media != MEDIA_SD) {
+        return "USB drives are not supported yet";
+    }
+    if (started) {
+        (void)BSP_SD_DeInit(0); /* the card may have been changed */
+        started = false;
+    }
+    int32_t result = BSP_SD_Init(0);
+    started = result == BSP_ERROR_NONE;
+    if (BSP_SD_IsDetected(0) != (int32_t)SD_PRESENT) {
+        return "No SD card in the slot";
+    }
+    return started ? NULL : "The SD card did not answer";
+}
+
+bool port_media_read(uint32_t media, uint32_t sector, uint8_t *buffer)
+{
+    static uint32_t aligned[512 / 4];
+
+    if (media != MEDIA_SD || BSP_SD_ReadBlocks(0, aligned, sector, 1) != BSP_ERROR_NONE) {
+        return false;
+    }
+    const uint32_t start = HAL_GetTick();
+    while (BSP_SD_GetCardState(0) != SD_TRANSFER_OK) {
+        if (HAL_GetTick() - start > TIMEOUT_MS) {
+            return false;
+        }
+    }
+    const uint8_t *from = (const uint8_t *)aligned;
+    for (uint32_t i = 0; i < 512U; i++) {
+        buffer[i] = from[i];
+    }
+    return true;
+}

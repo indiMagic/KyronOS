@@ -1,0 +1,449 @@
+/* A file is loaded into memory and checked completely before the flash is touched. A Pod is
+ * linked for one place, so that is where it is installed. */
+#include "manage.h"
+
+#include <stdio.h>
+#include <string.h>
+
+#include "fat.h"
+#include "graphics.h"
+#include "kyron/pod.h"
+#include "kyron/port.h"
+#include "pod_image.h"
+
+#define BAR_H 48
+#define ROW_TOP 58
+#define ROW_H 56
+#define ROWS 6
+#define BUTTON_Y 410
+#define BUTTON_H 56
+#define DEPTH 8
+#define MAX_ITEMS 500U /* items of one folder that are looked at */
+#define MAX_PLACES 32U
+
+#define PAPER GFX_RGB(236, 236, 240)
+#define CARD  GFX_RGB(255, 255, 255)
+#define INK   GFX_RGB(24, 24, 24)
+#define GREY  GFX_RGB(110, 110, 116)
+#define WHITE GFX_RGB(255, 255, 255)
+#define BLUE  GFX_RGB(10, 132, 255)
+#define RED   GFX_RGB(215, 50, 40)
+
+typedef enum { MENU, REMOVE_LIST, REMOVE_ASK, SOURCES, BROWSE, INSTALL_ASK, MESSAGE } screen_t;
+
+static screen_t screen, after; /* "after" follows a message */
+static bool dirty;
+static int list_page;
+static bool more; /* the list has another page */
+
+static uint32_t places[MAX_PLACES], place_count;
+static uint32_t chosen; /* place to erase or write */
+
+static fat_t fat;
+static uint32_t media;
+static uint32_t folder[DEPTH];
+static int depth;
+static fat_entry_t shown[ROWS];
+static int shown_count;
+
+static uint32_t image_size;
+static char line1[96], line2[96];
+
+/* ---- Pods in flash ---- */
+
+/* The name of the Pod in a place, or false if it holds none. */
+static bool pod_name(uint32_t index, char *name)
+{
+    uint32_t room;
+    const uint8_t *image = port_pod_store(index, &room);
+    kpod_header_t h;
+
+    if (image == NULL) {
+        return false;
+    }
+    memcpy(&h, image, sizeof h);
+    if (h.magic != KPOD_MAGIC) {
+        return false;
+    }
+    h.name[KPOD_NAME_LEN - 1] = '\0';
+    memcpy(name, h.name, KPOD_NAME_LEN);
+    return true;
+}
+
+static void find_pods(void)
+{
+    char name[KPOD_NAME_LEN];
+
+    place_count = 0;
+    for (uint32_t i = 0; i < port_pod_store_count() && place_count < MAX_PLACES; i++) {
+        if (pod_name(i, name)) {
+            places[place_count++] = i;
+        }
+    }
+}
+
+/* ---- Files ---- */
+
+static bool read_sector(void *ctx, uint32_t sector, uint8_t *buffer)
+{
+    (void)ctx;
+    return port_media_read(media, sector, buffer);
+}
+
+static bool is_kpod(const char *name)
+{
+    const size_t n = strlen(name);
+    if (n < 5 || name[n - 5] != '.') {
+        return false;
+    }
+    for (int i = 0; i < 4; i++) {
+        if ((name[n - 4 + i] | 0x20) != "kpod"[i]) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/* Reads the folders and .kpod files of the current page. */
+static void list_folder(void)
+{
+    fat_entry_t entry;
+    int skip = list_page * ROWS;
+
+    shown_count = 0;
+    more = false;
+    for (uint32_t i = 0; i < MAX_ITEMS && fat_entry(&fat, folder[depth], i, &entry); i++) {
+        if (!entry.is_dir && !is_kpod(entry.name)) {
+            continue;
+        }
+        if (skip > 0) {
+            skip--;
+        } else if (shown_count < ROWS) {
+            shown[shown_count++] = entry;
+        } else {
+            more = true;
+            break;
+        }
+    }
+}
+
+/* ---- Actions ---- */
+
+static void show(screen_t next)
+{
+    screen = next;
+    list_page = 0;
+    more = false;
+    dirty = true;
+}
+
+static void message(const char *first, const char *second, screen_t then)
+{
+    snprintf(line1, sizeof line1, "%s", first);
+    snprintf(line2, sizeof line2, "%s", second);
+    after = then;
+    show(MESSAGE);
+}
+
+static void open_source(uint32_t index)
+{
+    media = index;
+    const char *error = port_media_open(index);
+    if (error != NULL) {
+        message(port_media_name(index), error, SOURCES);
+        return;
+    }
+    if (!fat_mount(&fat, read_sector, NULL)) {
+        message(port_media_name(index), "Not readable: it must be formatted as FAT32", SOURCES);
+        return;
+    }
+    depth = 0;
+    folder[0] = FAT_ROOT;
+    show(BROWSE);
+    list_folder();
+}
+
+/* Loads the file into the frame area and checks it; nothing is written yet. */
+static void open_file(const fat_entry_t *file)
+{
+    uint8_t *stage, *ram;
+    uint32_t stage_size, ram_size, room = 0;
+    kpod_header_t h;
+    char old[KPOD_NAME_LEN];
+
+    port_pod_frame(&stage, &stage_size);
+    if (file->size < sizeof h || !fat_load(&fat, file, stage, stage_size)) {
+        message(file->name, "The file cannot be read", BROWSE);
+        return;
+    }
+    memcpy(&h, stage, sizeof h);
+
+    uint32_t index = 0;
+    const uint8_t *place = NULL;
+    for (; index < port_pod_store_count(); index++) {
+        place = port_pod_store(index, &room);
+        if ((uint32_t)(uintptr_t)place == h.flash_addr) {
+            break;
+        }
+    }
+    if (h.magic != KPOD_MAGIC || index >= port_pod_store_count()) {
+        message(file->name, "Not a Pod for this board", BROWSE);
+        return;
+    }
+    port_pod_memory(&ram, &ram_size);
+    const kpod_limits_t limits = {h.flash_addr, room, (uint32_t)(uintptr_t)ram, ram_size,
+                                  port_pod_arch()};
+    /* The checksum covers image_size bytes, so the file must hold them all. */
+    const char *error = h.image_size > file->size ? "the file is cut short"
+                                                  : kpod_check(stage, &limits);
+    if (error != NULL) {
+        message(file->name, error, BROWSE);
+        return;
+    }
+    chosen = index;
+    image_size = h.image_size;
+    snprintf(line1, sizeof line1, "Install %.31s?", h.name);
+    if (pod_name(index, old)) {
+        snprintf(line2, sizeof line2, "It replaces %.31s in place %lu.", old, (unsigned long)index);
+    } else {
+        snprintf(line2, sizeof line2, "%lu KB, place %lu.", (unsigned long)(image_size + 1023) / 1024,
+                 (unsigned long)index);
+    }
+    show(INSTALL_ASK);
+}
+
+static void draw(void);
+
+static void install(void)
+{
+    uint8_t *stage;
+    uint32_t stage_size;
+    char name[KPOD_NAME_LEN] = "";
+
+    message("Installing...", "Do not switch off.", MENU);
+    draw();
+    port_pod_frame(&stage, &stage_size);
+    const bool ok = port_pod_store_write(chosen, stage, image_size);
+    (void)pod_name(chosen, name);
+    port_log(ok ? "Menu: Pod installed" : "Menu: install failed");
+    message(ok ? name : "Install failed", ok ? "Installed." : "The flash place was not written.", MENU);
+}
+
+static void remove_pod(void)
+{
+    char name[KPOD_NAME_LEN] = "";
+
+    (void)pod_name(chosen, name);
+    message("Removing...", "Do not switch off.", REMOVE_LIST);
+    draw();
+    const bool ok = port_pod_store_erase(chosen);
+    port_log(ok ? "Menu: Pod removed" : "Menu: remove failed");
+    message(ok ? name : "Remove failed", ok ? "Removed." : "The flash place was not erased.",
+            REMOVE_LIST);
+}
+
+/* ---- Screens ---- */
+
+static void text(int x, int y, const char *s, uint16_t color, int large)
+{
+    gfx_text(gfx_screen(), x, y, s, (int)strlen(s), color, large);
+}
+
+static void centred(int cx, int y, const char *s, uint16_t color, int large)
+{
+    text(cx - gfx_text_width(s, (int)strlen(s), large) / 2, y, s, color, large);
+}
+
+static void row(int index, const char *label, const char *right, uint16_t right_color)
+{
+    const gfx_rect_t all = gfx_screen();
+    const int y = ROW_TOP + index * ROW_H;
+
+    gfx_fill(all, (gfx_rect_t){16, y, all.w - 32, ROW_H - 4}, CARD);
+    text(32, y + 13, label, INK, 1);
+    text(all.w - 40 - gfx_text_width(right, (int)strlen(right), 0), y + 16, right, right_color, 0);
+}
+
+static void button(int x, const char *label, uint16_t color)
+{
+    gfx_fill(gfx_screen(), (gfx_rect_t){x, BUTTON_Y, 240, BUTTON_H}, color);
+    centred(x + 120, BUTTON_Y + 14, label, WHITE, 1);
+}
+
+static void draw(void)
+{
+    static const char *const titles[] = {"Menu", "Uninstall", "Uninstall", "Install from",
+                                         "Choose a Pod", "Install", "Menu"};
+    const gfx_rect_t all = gfx_screen();
+
+    if (!dirty) {
+        return;
+    }
+    dirty = false;
+    gfx_fill(all, all, PAPER);
+    gfx_fill(all, (gfx_rect_t){0, 0, all.w, BAR_H}, INK);
+    centred(all.w / 2, 11, titles[screen], WHITE, 1);
+    if (screen != MESSAGE) {
+        text(20, 11, screen == MENU ? "Close" : "Back", BLUE, 1);
+    }
+
+    switch (screen) {
+    case MENU:
+        row(0, "Install", "from SD card or USB drive", GREY);
+        row(1, "Uninstall", "remove an app", GREY);
+        break;
+    case REMOVE_LIST: {
+        char name[KPOD_NAME_LEN];
+        for (int i = 0; i < ROWS && list_page * ROWS + i < (int)place_count; i++) {
+            if (pod_name(places[list_page * ROWS + i], name)) {
+                row(i, name, "Remove", RED);
+            }
+        }
+        more = (list_page + 1) * ROWS < (int)place_count;
+        if (place_count == 0) {
+            centred(all.w / 2, 200, "No apps installed", GREY, 1);
+        }
+        break;
+    }
+    case SOURCES:
+        for (uint32_t i = 0; i < port_media_count() && i < ROWS; i++) {
+            row((int)i, port_media_name(i), "Open", BLUE);
+        }
+        break;
+    case BROWSE:
+        for (int i = 0; i < shown_count; i++) {
+            row(i, shown[i].name, shown[i].is_dir ? "Folder" : "Pod", shown[i].is_dir ? GREY : BLUE);
+        }
+        if (shown_count == 0) {
+            centred(all.w / 2, 200, "No folders or .kpod files here", GREY, 1);
+        }
+        break;
+    case REMOVE_ASK:
+    case INSTALL_ASK:
+        centred(all.w / 2, 160, line1, INK, 1);
+        centred(all.w / 2, 210, line2, GREY, 0);
+        button(130, "Cancel", GREY);
+        button(430, screen == REMOVE_ASK ? "Remove" : "Install",
+               screen == REMOVE_ASK ? RED : BLUE);
+        break;
+    case MESSAGE:
+        centred(all.w / 2, 160, line1, INK, 1);
+        centred(all.w / 2, 210, line2, GREY, 0);
+        button(280, "OK", BLUE);
+        break;
+    }
+    if ((screen == REMOVE_LIST || screen == BROWSE) && (more || list_page > 0)) {
+        button(280, more ? "Next page" : "First page", BLUE);
+    }
+    gfx_present();
+}
+
+void manage_draw(void) { draw(); }
+
+void manage_open(void) { show(MENU); }
+
+/* Returns from a message, or after "Back". */
+static void go(screen_t to)
+{
+    show(to);
+    if (to == REMOVE_LIST) {
+        find_pods();
+    } else if (to == BROWSE) {
+        list_folder();
+    }
+}
+
+bool manage_tap(int x, int y)
+{
+    const int width = gfx_screen().w;
+    const int item = y >= ROW_TOP && y < ROW_TOP + ROWS * ROW_H ? (y - ROW_TOP) / ROW_H : -1;
+    const bool buttons = y >= BUTTON_Y && y < BUTTON_Y + BUTTON_H;
+
+    if (screen != MESSAGE && y < BAR_H && x < 140) {
+        switch (screen) {
+        case MENU:
+            return false;
+        case REMOVE_ASK:
+            go(REMOVE_LIST);
+            break;
+        case INSTALL_ASK:
+            go(BROWSE);
+            break;
+        case BROWSE:
+            if (depth > 0) {
+                depth--;
+                go(BROWSE);
+            } else {
+                go(SOURCES);
+            }
+            break;
+        default:
+            go(MENU);
+            break;
+        }
+        return true;
+    }
+    if ((screen == REMOVE_LIST || screen == BROWSE) && (more || list_page > 0) && buttons &&
+        x >= 280 && x < 520) {
+        list_page = more ? list_page + 1 : 0;
+        dirty = true;
+        if (screen == BROWSE) {
+            list_folder();
+        }
+        return true;
+    }
+    switch (screen) {
+    case MENU:
+        if (item == 0) {
+            go(SOURCES);
+        } else if (item == 1) {
+            go(REMOVE_LIST);
+        }
+        break;
+    case REMOVE_LIST: {
+        const int i = item < 0 ? -1 : list_page * ROWS + item;
+        char name[KPOD_NAME_LEN];
+        if (i >= 0 && i < (int)place_count && pod_name(places[i], name)) {
+            chosen = places[i];
+            snprintf(line1, sizeof line1, "Remove %.31s?", name);
+            snprintf(line2, sizeof line2, "You can install it again from its .kpod file.");
+            show(REMOVE_ASK);
+        }
+        break;
+    }
+    case SOURCES:
+        if (item >= 0 && item < (int)port_media_count()) {
+            open_source((uint32_t)item);
+        }
+        break;
+    case BROWSE:
+        if (item >= 0 && item < shown_count) {
+            const fat_entry_t entry = shown[item];
+            if (!entry.is_dir) {
+                open_file(&entry);
+            } else if (depth + 1 < DEPTH) {
+                folder[++depth] = entry.cluster;
+                go(BROWSE);
+            }
+        }
+        break;
+    case REMOVE_ASK:
+    case INSTALL_ASK:
+        if (buttons && x >= 130 && x < 370) {
+            go(screen == REMOVE_ASK ? REMOVE_LIST : BROWSE);
+        } else if (buttons && x >= 430 && x < width - 130) {
+            if (screen == REMOVE_ASK) {
+                remove_pod();
+            } else {
+                install();
+            }
+        }
+        break;
+    case MESSAGE:
+        if (buttons && x >= 280 && x < 520) {
+            go(after);
+        }
+        break;
+    }
+    return width > 0;
+}
