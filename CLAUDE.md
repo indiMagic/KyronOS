@@ -31,6 +31,10 @@ The full specification is `docs/KyronOS_SRS.pdf` (KY-SRS-001 v2.0). Requirement 
 | Pod isolation | MPU (native Pods) and WAMR | WAMR (WebAssembly) only |
 | Build | CMake + arm-none-eabi-gcc | ESP-IDF v5.x (`idf.py`) |
 
+## Pod memory layout
+
+`docs/POD_STRUCTURE.md` is the standard: image in QSPI flash, RAM in internal AXI SRAM, drawing frame in SDRAM, both wiped for every Pod. Follow it, and update it with any change to the layout or header.
+
 ## Known pitfalls
 
 - **STM32 SDRAM is execute-never in the default Cortex-M7 memory map.** A native Pod slot in SDRAM needs an MPU region that allows execution (POD-06).

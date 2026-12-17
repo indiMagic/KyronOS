@@ -62,7 +62,7 @@ svg .b { font-weight: 700; }
   <div class="sub">What it is, what has been built, how to use it and how to make your own apps (Pods).</div>
   <div class="device"><img src="img/home1.png" alt="KyronOS Home screen"></div>
   <div class="facts">
-    <div><b>11</b><span>apps installed</span></div>
+    <div><b>12</b><span>apps installed</span></div>
     <div><b>16</b><span>places of 128 KB for apps</span></div>
     <div><b>800&times;480</b><span>touch screen</span></div>
     <div><b>0.4</b><span>KGate API version</span></div>
@@ -112,6 +112,7 @@ svg .b { font-weight: 700; }
     <tr><td>Sensors</td><td>KGate 0.4: microphone, chip temperature and voltages, joystick and button</td></tr>
     <tr><td>Look</td><td>Swipeable pages, Inter lettering, flat system-style colours</td></tr>
     <tr><td>Smoothness</td><td>Home scrolling cut from about 60 ms a frame to mostly 15&ndash;25 ms</td></tr>
+    <tr><td>Memory standard</td><td>Pod RAM moved into the chip; only the drawing frame stays in SDRAM</td></tr>
     <tr><td>Power-up</td><td>Written to internal flash at <code>0x081C0000</code></td></tr>
   </table>
   <h2>Sandbox checks that were tried</h2>
@@ -149,6 +150,7 @@ svg .b { font-weight: 700; }
     <tr><td>Sound Meter</td><td>8</td><td>Loudness, waveform, frequency bars</td></tr>
     <tr><td>Chip Monitor</td><td>9</td><td>Processor temperature and voltages</td></tr>
     <tr><td>Control Pad</td><td>10</td><td>Joystick and button, reaction test</td></tr>
+    <tr><td>Photos</td><td>11</td><td>Shows a picture stored with the app</td></tr>
   </table>
   <div class="foot"><span>KyronOS Guide</span><span>4</span></div>
 </section>
@@ -178,6 +180,7 @@ svg .b { font-weight: 700; }
     <figure><div class="screen"><img src="img/sound.png" alt=""></div><figcaption><b>Sound Meter</b>Two MEMS microphones are fitted; one is used.</figcaption></figure>
     <figure><div class="screen"><img src="img/chip.png" alt=""></div><figcaption><b>Chip Monitor</b>The temperature is the processor's, not the room's.</figcaption></figure>
     <figure><div class="screen"><img src="img/controls.png" alt=""></div><figcaption><b>Control Pad</b>Joystick directions, OK and the wakeup button.</figcaption></figure>
+    <figure><div class="screen"><img src="img/photos.png" alt=""></div><figcaption><b>Photos</b>Not a sensor app: a picture read from flash.</figcaption></figure>
   </div>
   <h2>Reading a sensor</h2>
 <pre>kg_chip_t chip;
@@ -197,10 +200,10 @@ if (kg_sensor(KG_SENSOR_CHIP, &amp;chip) == 0) {
 <section class="page">
   <div class="kicker">6 &middot; Pod structure</div>
   <h1>What goes in flash, RAM, stack and heap</h1>
-  <p class="lead">Code, constants and the icon stay in external flash. Only the stack, variables and heap use RAM. The linker script <code>sdk/pod.ld</code> places each one for you.</p>
-  <svg viewBox="0 0 660 440" role="img" aria-label="Pod flash image on the left, Pod RAM on the right">
+  <p class="lead">Code, constants and the icon stay in external flash. Stack, variables and heap use RAM inside the chip. The drawing frame is in SDRAM. The linker script <code>sdk/pod.ld</code> places each one for you.</p>
+  <svg viewBox="0 0 660 440" role="img" aria-label="Pod flash image on the left, Pod RAM and frame on the right">
     <text class="b" x="0" y="16" font-size="13">External flash: one 128 KB place</text><text class="q" x="0" y="33">0x97000000 + place &#215; 0x20000 &middot; read, execute</text>
-    <text class="b" x="360" y="16" font-size="13">Pod RAM in SDRAM: up to 4 MB</text><text class="q" x="360" y="33">from 0xD0400000 &middot; read, write, no execute</text>
+    <text class="b" x="360" y="16" font-size="13">Internal RAM: up to 256 KB</text><text class="q" x="360" y="33">from 0x24040000 &middot; read, write, no execute</text>
     <rect class="fb" x="0" y="46" width="290" height="46" rx="8"/><text class="b" x="14" y="66">Header, 80 bytes</text><text class="q" x="14" y="82">name, sizes, entry point, CRC</text>
     <rect class="fb" x="0" y="98" width="290" height="46" rx="8"/><text class="b" x="14" y="118">Icon, 18 KB</text><text class="q" x="14" y="134">96 &#215; 96 pixels, shown on Home</text>
     <rect class="fb" x="0" y="150" width="290" height="78" rx="8"/><text class="b" x="14" y="172">Code (.text)</text><text class="q" x="14" y="190">runs straight from flash</text>
@@ -208,11 +211,13 @@ if (kg_sensor(KG_SENSOR_CHIP, &amp;chip) == 0) {
     <rect class="fg" x="0" y="306" width="290" height="46" rx="8"/><text class="b" x="14" y="326">Start values of .data</text><text class="q" x="14" y="342">copied to RAM at each start</text>
     <rect class="fo" x="360" y="46" width="300" height="56" rx="8"/><text class="b" x="374" y="68">Stack, 16 KB by default</text><text class="q" x="374" y="86">lowest, so an overflow faults at once</text>
     <rect class="fg" x="360" y="108" width="300" height="46" rx="8"/><text class="b" x="374" y="128">Variables with values (.data)</text><text class="q" x="374" y="144">a few hundred bytes</text>
-    <rect class="fg" x="360" y="160" width="300" height="140" rx="8"/><text class="b" x="374" y="182">Zeroed variables (.bss)</text><text class="q" x="374" y="200">the 800 &#215; 432 screen frame is 675 KB of it</text>
-    <rect class="fg" x="360" y="306" width="300" height="46" rx="8"/><text class="b" x="374" y="326">Heap, 16 KB by default</text><text class="q" x="374" y="342">used by malloc</text>
+    <rect class="fg" x="360" y="160" width="300" height="46" rx="8"/><text class="b" x="374" y="180">Zeroed variables (.bss)</text><text class="q" x="374" y="196">globals without a start value</text>
+    <rect class="fg" x="360" y="212" width="300" height="46" rx="8"/><text class="b" x="374" y="232">Heap, 16 KB by default</text><text class="q" x="374" y="248">used by malloc</text>
+    <text class="b" x="360" y="284" font-size="13">SDRAM, from 0xD0400000</text>
+    <rect class="fo" x="360" y="294" width="300" height="58" rx="8"/><text class="b" x="374" y="318">Drawing frame, 675 KB</text><text class="q" x="374" y="336">too big for internal RAM; 1 MB reserved</text>
     <path class="line" d="M290 330h35V131h30"/><path d="M349 126l9 5-9 5z" fill="#6e6e73"/>
     <text class="q" x="0" y="384">Lowest address at the top of each column. A real example, Calculator:</text>
-    <rect class="fn" x="0" y="394" width="660" height="40" rx="8"/><text x="14" y="419" font-size="11.5">Flash image 93 KB of 128 KB &middot; stack 16 KB &middot; .data 488 B &middot; .bss 675 KB &middot; heap 16 KB</text>
+    <rect class="fn" x="0" y="394" width="660" height="40" rx="8"/><text x="14" y="419" font-size="11.5">Flash image 93 KB of 128 KB &middot; RAM 33 KB (stack 16 KB, heap 16 KB) &middot; frame 675 KB in SDRAM</text>
   </svg>
   <table style="margin-top:5mm">
     <tr><th>To put something in</th><th>Write it like this</th><th>Uses</th></tr>
@@ -222,6 +227,7 @@ if (kg_sensor(KG_SENSOR_CHIP, &amp;chip) == 0) {
     <tr><td>Stack</td><td>a local variable inside a function</td><td>Freed when the function returns</td></tr>
     <tr><td>Heap</td><td><code>malloc(size)</code>, <code>free(pointer)</code></td><td>Until freed or the Pod ends</td></tr>
   </table>
+  <p class="note">Before a Pod starts and after it ends, KyronOS writes zeros over the whole 256 KB RAM area and the 1 MB frame. The full standard is in <code>docs/POD_STRUCTURE.md</code>.</p>
   <div class="foot"><span>KyronOS Guide</span><span>7</span></div>
 </section>
 
@@ -239,7 +245,7 @@ project(counter_pod C)
 set(CMAKE_C_STANDARD 11)
 
 include(${CMAKE_CURRENT_SOURCE_DIR}/../../sdk/pod.cmake)
-kyron_add_pod(counter NAME "Counter" PLACE 11 ICON icon.png SOURCES src/main.c)
+kyron_add_pod(counter NAME "Counter" PLACE 12 ICON icon.png SOURCES src/main.c)
 target_link_libraries(counter PRIVATE m)</pre>
   <ol start="4"><li>Write <code>src/main.c</code>. The app starts at <code>pod_main</code>:</li></ol>
 <pre>#include &lt;stdio.h&gt;
@@ -319,10 +325,11 @@ int pod_main(void)
   <table>
     <tr><th>Address</th><th>Used for</th></tr>
     <tr><td><code>0x081C0000</code></td><td>KyronOS in internal flash (copied to RAM at power-up)</td></tr>
-    <tr><td><code>0x24000000</code></td><td>System code, running (512 KB AXI SRAM; about 88 KB used)</td></tr>
+    <tr><td><code>0x24000000</code></td><td>System code, running (lower 256 KB of AXI SRAM; about 88 KB used)</td></tr>
+    <tr><td><code>0x24040000</code></td><td>RAM of the running Pod (upper 256 KB of AXI SRAM)</td></tr>
     <tr><td><code>0x20000000</code></td><td>System data and stacks (128 KB DTCM)</td></tr>
     <tr><td><code>0xD0000000</code></td><td>Two screen buffers in SDRAM</td></tr>
-    <tr><td><code>0xD0400000</code></td><td>RAM of the running Pod</td></tr>
+    <tr><td><code>0xD0400000</code></td><td>Drawing frame of the running Pod</td></tr>
     <tr><td><code>0x97000000</code></td><td>16 Pod places in external flash</td></tr>
   </table>
   <h2>If something goes wrong</h2>
