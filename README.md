@@ -53,6 +53,9 @@ to wherever there is room. The Menu also shows the free room. `hello`, `badread`
 it is built (needs numpy and Pillow). Build it in `pods/horizons`, copy `build/horizons.kpod` to
 an SD card or USB drive and install it from the Menu.
 
+`skyglide` is a large game (10.3 MB): hold to climb through four painted worlds. It and
+`horizons` cannot both be installed; each takes most of the Pod flash.
+
 Pods read sensors with `kg_sensor` (KGate 0.4). A sensor driver starts when a Pod first asks and is
 shut down when the Pod ends. There are no permissions yet, so any Pod can use the microphone.
 

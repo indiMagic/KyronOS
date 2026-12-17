@@ -1,4 +1,5 @@
 /* Display (MB1166, NT35510 or OTM8009A panel, DRV-02) and touch. */
+#include <stdbool.h>
 #include <string.h>
 
 #include "kyron/port.h"
@@ -13,6 +14,10 @@
 
 static uint16_t *const buffers[2] = {(uint16_t *)FRAMEBUFFER_0, (uint16_t *)FRAMEBUFFER_1};
 static unsigned back = 1;
+static bool swapping;                 /* a swap was asked for and not yet finished */
+static uint32_t stale_y, stale_rows;  /* rows the new back buffer is behind by */
+
+static void finish_swap(void);
 
 bool port_display_init(void)
 {
@@ -27,6 +32,7 @@ uint16_t *port_display_buffer(uint16_t *width, uint16_t *height)
 {
     *width = WIDTH;
     *height = HEIGHT;
+    finish_swap(); /* nothing may draw on a buffer that is still on the screen */
     return buffers[back];
 }
 
@@ -48,23 +54,37 @@ static void copy_rows(const uint16_t *from, uint16_t *to, uint32_t rows)
     }
 }
 
-/* Shows the drawn frame, then brings the next buffer up to date where it differs. */
-void port_display_present_rows(uint16_t y, uint16_t rows)
+/* Waits for the screen to take the new picture, at its next refresh, then brings the other
+ * buffer up to date where it differs. Done only when that buffer is wanted again, usually a
+ * whole tick later, so the wait does not take time from a running Pod. */
+static void finish_swap(void)
 {
-    __DSB();
-    (void)HAL_LTDC_SetAddress_NoReload(&hlcd_ltdc, (uint32_t)buffers[back], 0);
-    (void)HAL_LTDC_Reload(&hlcd_ltdc, LTDC_RELOAD_VERTICAL_BLANKING);
+    if (!swapping) {
+        return;
+    }
     uint32_t start = HAL_GetTick();
     while ((hlcd_ltdc.Instance->SRCR & LTDC_SRCR_VBR) != 0 && HAL_GetTick() - start < 50U) {
     }
-    back ^= 1U;
-    if (y < HEIGHT && rows != 0) {
-        uint32_t count = rows > HEIGHT - y ? HEIGHT - y : rows;
-        copy_rows(buffers[back ^ 1U] + y * WIDTH, buffers[back] + y * WIDTH, count);
+    swapping = false;
+    if (stale_rows != 0) {
+        copy_rows(buffers[back ^ 1U] + stale_y * WIDTH, buffers[back] + stale_y * WIDTH, stale_rows);
         /* Chrom-ART wrote behind the cache's back (GFX-06). */
-        SCB_InvalidateDCache_by_Addr((uint32_t *)(buffers[back] + y * WIDTH),
-                                     (int32_t)(count * WIDTH * 2U));
+        SCB_InvalidateDCache_by_Addr((uint32_t *)(buffers[back] + stale_y * WIDTH),
+                                     (int32_t)(stale_rows * WIDTH * 2U));
     }
+}
+
+/* Shows the drawn frame. */
+void port_display_present_rows(uint16_t y, uint16_t rows)
+{
+    finish_swap();
+    __DSB();
+    (void)HAL_LTDC_SetAddress_NoReload(&hlcd_ltdc, (uint32_t)buffers[back], 0);
+    (void)HAL_LTDC_Reload(&hlcd_ltdc, LTDC_RELOAD_VERTICAL_BLANKING);
+    back ^= 1U;
+    stale_y = y;
+    stale_rows = y < HEIGHT ? (rows > HEIGHT - y ? HEIGHT - y : rows) : 0U;
+    swapping = true;
 }
 
 void port_display_present(void)

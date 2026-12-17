@@ -56,3 +56,31 @@ _Noreturn void pod_start(void)
     memset(__bss_start__, 0, (size_t)(__bss_end__ - __bss_start__));
     kg_exit(pod_main());
 }
+
+/* The small C library copies one byte at a time, far too slow for pictures: this replaces it
+ * with word copies (the processor allows them at any address in ordinary memory). */
+typedef uint32_t __attribute__((aligned(1), may_alias)) any_word_t;
+
+__attribute__((optimize("no-tree-loop-distribute-patterns"))) void *memcpy(void *to, const void *from,
+                                                                        size_t n)
+{
+    uint8_t *d = to;
+    const uint8_t *s = from;
+
+    while (n > 0 && ((uintptr_t)d & 3U) != 0) {
+        *d++ = *s++;
+        n--;
+    }
+    for (; n >= 16U; n -= 16U, d += 16, s += 16) {
+        const uint32_t a = ((const any_word_t *)s)[0], b = ((const any_word_t *)s)[1];
+        const uint32_t c = ((const any_word_t *)s)[2], e = ((const any_word_t *)s)[3];
+        ((uint32_t *)(void *)d)[0] = a;
+        ((uint32_t *)(void *)d)[1] = b;
+        ((uint32_t *)(void *)d)[2] = c;
+        ((uint32_t *)(void *)d)[3] = e;
+    }
+    while (n-- > 0) {
+        *d++ = *s++;
+    }
+    return to;
+}
