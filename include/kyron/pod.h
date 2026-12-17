@@ -51,12 +51,23 @@ static inline uint32_t kpod_region(uint32_t image_size, uint32_t block)
 }
 
 /* The flash kept for an image: whole blocks, and whole eighths of its region, which is what
- * the memory protection can fence exactly. It starts on a multiple of the region. */
+ * the memory protection can fence exactly. */
 static inline uint32_t kpod_span(uint32_t image_size, uint32_t block)
 {
     const uint32_t eighth = kpod_region(image_size, block) / 8U;
     const uint32_t step = eighth > block ? eighth : block;
     return (image_size + step - 1U) / step * step;
+}
+
+/* True if an image may start "offset" bytes into the Pod area: on a whole eighth (or block),
+ * and not across a multiple of its region, so that one region can fence it. */
+static inline int kpod_placed_ok(uint32_t offset, uint32_t image_size, uint32_t block)
+{
+    const uint32_t region = kpod_region(image_size, block);
+    const uint32_t eighth = region / 8U;
+    const uint32_t step = eighth > block ? eighth : block;
+
+    return offset % step == 0U && offset % region + kpod_span(image_size, block) <= region;
 }
 
 #endif

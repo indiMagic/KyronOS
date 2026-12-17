@@ -55,6 +55,11 @@ void pg_image(int x, int y, const pg_image_t *image, int scale)
     }
 }
 
+uint16_t *pg_pixels(void)
+{
+    return frame;
+}
+
 void pg_rect(int x, int y, int w, int h, uint16_t color)
 {
     int x1 = x + w > PG_W ? PG_W : x + w;

@@ -76,6 +76,12 @@ int main(void)
     assert(kpod_span(300 * k, block) == 384 * k && kpod_region(300 * k, block) == 512 * k);
     assert(kpod_span(5000 * k, block) == 5120 * k && kpod_region(5000 * k, block) == 8192 * k);
     assert(kpod_span(14000 * k, block) == 14336 * k);
+    /* A 9 MB image starts on a 2 MB step inside one 16 MB region. */
+    assert(kpod_placed_ok(0, 9000 * k, block) && kpod_placed_ok(2048 * k, 9000 * k, block));
+    assert(!kpod_placed_ok(128 * k, 9000 * k, block));
+    assert(!kpod_placed_ok(8192 * k, 9000 * k, block));
+    assert(kpod_placed_ok(128 * k, 100 * k, block) && !kpod_placed_ok(128 * k, 200 * k, block));
+    assert(kpod_placed_ok(128 * k, 300 * k, block) && !kpod_placed_ok(256 * k, 300 * k, block));
 
     /* Moving an image: the listed words and the header follow it, and the checksum holds. */
     static uint8_t file[SIZE + 16];

@@ -49,6 +49,10 @@ Pods share 15.75 MB of flash in 128 KB blocks; one Pod can be up to 14 MB, and t
 to wherever there is room. The Menu also shows the free room. `hello`, `badread`, `spin` and
 `overflow` are test Pods and are not installed by default.
 
+`horizons` is a large Pod (9.2 MB): a gallery of twelve artworks that `make_art.py` paints when
+it is built (needs numpy and Pillow). Build it in `pods/horizons`, copy `build/horizons.kpod` to
+an SD card or USB drive and install it from the Menu.
+
 Pods read sensors with `kg_sensor` (KGate 0.4). A sensor driver starts when a Pod first asks and is
 shut down when the Pod ends. There are no permissions yet, so any Pod can use the microphone.
 

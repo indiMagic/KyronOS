@@ -94,7 +94,7 @@ const char *kpod_check(const uint8_t *image, const kpod_limits_t *limits)
         return "does not fit its flash place";
     }
     if (limits->block != 0 &&
-        ((limits->offset & (kpod_region(h.image_size, limits->block) - 1U)) != 0 ||
+        (!kpod_placed_ok(limits->offset, h.image_size, limits->block) ||
          kpod_span(h.image_size, limits->block) > limits->flash_size)) {
         return "badly placed for its size";
     }

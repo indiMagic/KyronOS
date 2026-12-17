@@ -29,9 +29,9 @@ offset 80     +--------------------------+
 ### Where an image goes
 
 A Pod takes whole 128 KB blocks, as many as it needs. Its memory protection region is its size
-rounded up to a power of two (at least one block), and it starts on a multiple of that region.
-The blocks kept for it are rounded up to eighths of the region, and the eighths beyond are
-switched off, so a Pod cannot reach its neighbours (`kpod_region`, `kpod_span` in `pod.h`).
+rounded up to a power of two (at least one block). The blocks kept for it are rounded up to
+eighths of the region; it starts on such an eighth (or block) and does not cross a multiple of
+the region. The other eighths are switched off, so a Pod cannot reach its neighbours (`kpod_region`, `kpod_span` in `pod.h`).
 
 ### Moving a Pod (relocation)
 

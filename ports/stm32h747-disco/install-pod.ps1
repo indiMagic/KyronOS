@@ -35,7 +35,8 @@ foreach ($pod in $Pods) {
     while ($region -lt $size) { $region *= 2 }
     $step = [long][Math]::Max($block, $region / 8)
     $span = [long][Math]::Ceiling($size / $step) * $step / $block
-    if ($address -lt $store -or ($address - $store) % $region -or $first + $span -gt $blocks) {
+    $offset = $address - $store
+    if ($offset -lt 0 -or $offset % ($step) -or $offset % $region + $span * $block -gt $region -or $first + $span -gt $blocks) {
         throw ('{0} is linked for 0x{1:X8}, which does not suit its size' -f $pod, $address)
     }
 

@@ -132,7 +132,7 @@ uint32_t port_pod_protect(const void *code, uint32_t bytes, uint32_t wanted_ram)
     } else {
         code_addr = (uint32_t)code;
         code_size = bytes;
-        /* A power-of-two region, with the eighths past the Pod's own flash switched off. */
+        /* A power-of-two region, with the eighths that are not the Pod's own switched off. */
         const uint32_t whole = kpod_region(bytes, POD_PLACE_SIZE);
         const uint32_t used =
             (kpod_span(bytes, POD_PLACE_SIZE) + whole / 8U - 1U) / (whole / 8U);
@@ -140,8 +140,10 @@ uint32_t port_pod_protect(const void *code, uint32_t bytes, uint32_t wanted_ram)
         for (uint32_t s = POD_PLACE_SIZE; s < whole; s *= 2U) {
             encoded++;
         }
-        region(MPU_REGION_NUMBER3, code_addr, encoded, MPU_REGION_PRIV_RO_URO, true, true,
-               (uint8_t)(0xFFU << used));
+        const uint32_t offset = code_addr - POD_STORE_ADDR;
+        const uint32_t first = offset % whole / (whole / 8U);
+        region(MPU_REGION_NUMBER3, code_addr - offset % whole, encoded, MPU_REGION_PRIV_RO_URO,
+               true, true, (uint8_t)~(((1U << used) - 1U) << first));
         /* Write-through cached, so the display hardware sees what was written. */
         region(MPU_REGION_NUMBER4, POD_RAM_ADDR, region_size(wanted_ram, &ram_size),
                MPU_REGION_FULL_ACCESS, false, true, 0U);

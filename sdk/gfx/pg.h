@@ -40,6 +40,8 @@ typedef struct {
 /* Copies a picture into the frame with its top left corner at (x, y), each pixel scale wide. */
 void pg_image(int x, int y, const pg_image_t *image, int scale);
 
+/* The frame itself, PG_W x PG_H, row by row, for a Pod that composes pixels on its own. */
+uint16_t *pg_pixels(void);
 void pg_rect(int x, int y, int w, int h, uint16_t color);
 /* Vertical gradient over the whole frame. */
 void pg_background(uint16_t top, uint16_t bottom);

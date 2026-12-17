@@ -127,7 +127,7 @@ static bool blank(uint32_t index)
     return true;
 }
 
-/* True if an image of this size may start at block "index": aligned, and on free blocks or
+/* True if an image of this size may start at block "index": well placed, and on free blocks or
  * those of the Pod at "own", which it replaces. Needs find_room() first. */
 static bool fits(uint32_t index, uint32_t size, uint32_t own)
 {
@@ -135,7 +135,7 @@ static bool fits(uint32_t index, uint32_t size, uint32_t own)
     const uint32_t blocks = kpod_span(size, block) / block;
     const uint32_t own_blocks = own != NONE ? pod_blocks(own) : 0U;
 
-    if (size > count * block || index % (kpod_region(size, block) / block) != 0 ||
+    if (size > count * block || !kpod_placed_ok(index * block, size, block) ||
         index + blocks > count) {
         return false;
     }

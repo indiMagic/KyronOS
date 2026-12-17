@@ -324,7 +324,7 @@ if (kg_sensor(KG_SENSOR_CHIP, &amp;chip) == 0) {
     <li>If a Pod does not fit, the build fails; KyronOS also checks each image before running it.</li>
   </ul>
   <h2>Room for apps</h2>
-  <p>15.75 MB of flash, in 128 KB blocks. With the 13 apps of this guide, 14.1 MB is free and the largest app that fits is 7 MB; with nothing installed it is 14 MB. The Menu shows both figures.</p>
+  <p>15.75 MB of flash, in 128 KB blocks. With the 13 apps of this guide, 14.1 MB is free and the largest app that fits is 12 MB; with nothing installed it is 14 MB. The Menu shows both figures.</p>
 <pre>kyron_add_pod(game NAME "Game" PLACE 13 ICON icon.png
               STACK 32768 HEAP 131072 SOURCES src/main.c)</pre>
   <p>A stack overflow stops the Pod. A <code>malloc</code> beyond the heap returns <code>NULL</code>, so check it.</p>
