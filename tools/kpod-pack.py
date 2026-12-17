@@ -4,7 +4,7 @@ import struct
 import sys
 import zlib
 
-HEADER = struct.Struct("<IHHHHIIIIIIIII32s")  # must match include/kyron/pod.h
+HEADER = struct.Struct("<IHHHHIIIIIIIII32s")  # must match kernel/include/kyron/pod.h
 MAGIC = 0x444F504B
 CRC_OFFSET = 44
 ICON_BYTES = 96 * 96 * 2

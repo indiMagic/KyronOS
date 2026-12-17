@@ -1,6 +1,6 @@
 /* Host test: Home turns pages on a swipe and reports taps.
- * gcc -std=c11 -Iinclude -Iservices/graphics -Iservices/home tests/test_home.c services/home/home.c
- *     services/graphics/graphics.c services/graphics/font/inter.c -o test && ./test */
+ * gcc -std=c11 -Ikernel/include -Ikernel/services/graphics -Ikernel/services/home tests/test_home.c kernel/services/home/home.c
+ *     kernel/services/graphics/graphics.c kernel/services/graphics/font/inter.c -o test && ./test */
 #include <assert.h>
 #include <stdio.h>
 

@@ -3,8 +3,8 @@
 
     python tools/make-fonts.py Inter.ttf
 
-Needs Pillow. Writes services/graphics/font/inter.c (smooth bitmaps for Home and the title bar)
-and sdk/gfx/pg_font.h (distance fields, so a Pod can draw text at any size).
+Needs Pillow. Writes kernel/services/graphics/font/inter.c (smooth bitmaps for Home and the title bar)
+and user/sdk/gfx/pg_font.h (distance fields, so a Pod can draw text at any size).
 """
 import sys
 from pathlib import Path
@@ -112,9 +112,9 @@ def main():
               '#include "fonts.h"\n\n'
               + bitmap_font(path, 'gfx_font_label', 17, 'Medium') + '\n'
               + bitmap_font(path, 'gfx_font_title', 24, 'SemiBold'))
-    (ROOT / 'services/graphics/font/inter.c').write_text(kernel)
+    (ROOT / 'kernel/services/graphics/font/inter.c').write_text(kernel)
     header, size = sdf_font(path)
-    (ROOT / 'sdk/gfx/pg_font.h').write_text(header)
+    (ROOT / 'user/sdk/gfx/pg_font.h').write_text(header)
     print(f'Pod font: {size} bytes of glyph data')
 
 

@@ -6,7 +6,7 @@
       "type": "shell",
       "command": "cmake --preset debug",
       "options": {
-        "cwd": "${workspaceFolder}/ports/stm32h747-disco"
+        "cwd": "${workspaceFolder}/hardware/stm32h747-disco"
       },
       "problemMatcher": []
     },
@@ -15,7 +15,7 @@
       "type": "shell",
       "command": "cmake --build --preset debug",
       "options": {
-        "cwd": "${workspaceFolder}/ports/stm32h747-disco"
+        "cwd": "${workspaceFolder}/hardware/stm32h747-disco"
       },
       "dependsOn": "STM32: configure",
       "group": {
@@ -33,7 +33,7 @@
         "-ExecutionPolicy",
         "Bypass",
         "-File",
-        "${workspaceFolder}/ports/stm32h747-disco/run-ram.ps1"
+        "${workspaceFolder}/hardware/stm32h747-disco/run-ram.ps1"
       ],
       "dependsOn": "STM32: build",
       "problemMatcher": []
@@ -47,7 +47,7 @@
         "-ExecutionPolicy",
         "Bypass",
         "-File",
-        "${workspaceFolder}/ports/stm32h747-disco/monitor.ps1"
+        "${workspaceFolder}/hardware/stm32h747-disco/monitor.ps1"
       ],
       "isBackground": true,
       "problemMatcher": []
@@ -61,7 +61,7 @@
         "-ExecutionPolicy",
         "Bypass",
         "-File",
-        "${workspaceFolder}/ports/stm32h747-disco/install-pod.ps1"
+        "${workspaceFolder}/hardware/stm32h747-disco/install-pod.ps1"
       ],
       "problemMatcher": []
     }

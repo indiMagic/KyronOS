@@ -74,7 +74,7 @@ svg .b { font-weight: 700; }
   <div class="kicker">1 &middot; Overview</div>
   <h1>A small operating system with sandboxed apps</h1>
   <p class="lead">KyronOS runs on the STM32H747I-DISCO board. Apps, called Pods, live in external flash, show as icons on a swipeable Home screen and run one at a time in a sandbox.</p>
-  <svg viewBox="0 0 660 330" role="img" aria-label="Pods call KGate, the kernel calls the port, the port drives the hardware">
+  <svg viewBox="0 0 660 330" role="img" aria-label="Pods call KGate, the kernel calls the drivers, the drivers run the hardware">
     <rect class="fg" x="0" y="0" width="660" height="66" rx="10"/>
     <text class="b" x="18" y="28" font-size="14">Pods: apps</text><text class="q" x="18" y="48">Calculator, games, Paint, Stopwatch, sensor apps. Unprivileged, own memory only.</text>
     <path class="line" d="M330 66v30"/><path d="M325 90l5 9 5-9z" fill="#6e6e73"/><text class="q" x="344" y="86">KGate: the only way in (SVC call)</text>
@@ -84,16 +84,16 @@ svg .b { font-weight: 700; }
     <text class="q" x="18" y="168">No vendor headers and no registers.</text>
     <path class="line" d="M330 186v30"/><path d="M325 210l5 9 5-9z" fill="#6e6e73"/><text class="q" x="344" y="206">driver interface (port.h)</text>
     <rect class="fo" x="0" y="220" width="660" height="66" rx="10"/>
-    <text class="b" x="18" y="248" font-size="14">Port: everything specific to this board</text><text class="q" x="18" y="268">Display, touch, flash, SDRAM, sensors, memory protection, boot files.</text>
+    <text class="b" x="18" y="248" font-size="14">Hardware: drivers for this board</text><text class="q" x="18" y="268">Display, touch, flash, SDRAM, sensors, memory protection, boot files.</text>
     <rect class="fn" x="0" y="296" width="660" height="34" rx="8"/><text class="q" x="18" y="317">Hardware: Cortex-M7 at 400 MHz, 32 MB SDRAM, external QSPI flash, 800 x 480 display</text>
   </svg>
   <h2>Where the code is</h2>
   <table>
     <tr><th>Folder</th><th>Holds</th></tr>
-    <tr><td><code>kernel/ services/</code></td><td>Board-independent system</td></tr>
-    <tr><td><code>include/kyron/</code></td><td>KGate API, driver interface, Pod header</td></tr>
-    <tr><td><code>ports/stm32h747-disco/</code></td><td>Drivers, memory map, scripts to build, flash and install</td></tr>
-    <tr><td><code>sdk/ pods/</code></td><td>Pod library and the apps</td></tr>
+    <tr><td><code>kernel/</code></td><td>Board-independent system</td></tr>
+    <tr><td><code>kernel/include/kyron/</code></td><td>KGate API, driver interface, Pod header</td></tr>
+    <tr><td><code>hardware/stm32h747-disco/</code></td><td>Drivers, memory map, scripts to build, flash and install</td></tr>
+    <tr><td><code>user/sdk/ user/pods/</code></td><td>Pod library and the apps</td></tr>
     <tr><td><code>tools/ tests/</code></td><td>Image packer, icon and font generators, PC tests</td></tr>
   </table>
   <div class="foot"><span>KyronOS Guide</span><span>2</span></div>
@@ -228,7 +228,7 @@ if (kg_sensor(KG_SENSOR_CHIP, &amp;chip) == 0) {
 <section class="page">
   <div class="kicker">7 &middot; Pod structure</div>
   <h1>What goes in flash, RAM, stack and heap</h1>
-  <p class="lead">Code, constants and the icon stay in external flash. Stack, variables and heap use RAM inside the chip. The drawing frame is in SDRAM. The linker script <code>sdk/pod.ld</code> places each one for you.</p>
+  <p class="lead">Code, constants and the icon stay in external flash. Stack, variables and heap use RAM inside the chip. The drawing frame is in SDRAM. The linker script <code>user/sdk/pod.ld</code> places each one for you.</p>
   <svg viewBox="0 0 660 440" role="img" aria-label="Pod flash image on the left, Pod RAM and frame on the right">
     <text class="b" x="0" y="16" font-size="13">External flash: whole 128 KB blocks</text><text class="q" x="0" y="33">in 0x97000000 to 0x97FC0000 &middot; read, execute</text>
     <text class="b" x="360" y="16" font-size="13">Internal RAM: up to 256 KB</text><text class="q" x="360" y="33">from 0x24040000 &middot; read, write, no execute</text>
@@ -371,7 +371,7 @@ if (kg_sensor(KG_SENSOR_CHIP, &amp;chip) == 0) {
   <h1>Your own app in six steps</h1>
   <p>You need the Arm GNU Toolchain, CMake, Ninja, Python 3 with Pillow, and STM32CubeProgrammer.</p>
   <ol>
-    <li>Create <code>pods/counter/src/</code> and copy <code>CMakePresets.json</code> from another Pod.</li>
+    <li>Create <code>user/pods/counter/src/</code> and copy <code>CMakePresets.json</code> from another Pod.</li>
     <li>Add a 96 &times; 96 <code>icon.png</code>.</li>
     <li>Add <code>CMakeLists.txt</code>. <code>PLACE</code> is the block it is built for, 0 to 125:</li>
   </ol>
@@ -404,7 +404,7 @@ int pod_main(void)
     }
 }</pre>
   <ol start="5">
-    <li>Build and install from the project folder (the board stops while this runs):<br><code>.\ports\stm32h747-disco\install-pod.ps1 -Pods counter</code></li>
+    <li>Build and install from the project folder (the board stops while this runs):<br><code>.\hardware\stm32h747-disco\install-pod.ps1 -Pods counter</code></li>
     <li>Press reset. The new icon appears on Home.</li>
   </ol>
   <p>For bigger stacks or heaps add <code>STACK 32768 HEAP 65536</code> before <code>SOURCES</code>.</p>
@@ -456,7 +456,7 @@ int pod_main(void)
     <text class="b" x="14" y="138">What the call is underneath</text>
     <text x="14" y="162" font-size="11.5">SVC instruction number 0x4B &middot; call number in register r12 &middot; arguments in r0 and r1</text>
     <text x="14" y="182" font-size="11.5">The answer comes back in r0: a value, 0 for success, or a negative number for an error.</text>
-    <text class="q" x="14" y="204">sdk/src/kgate_arm.c does this for you; you only call the C functions.</text>
+    <text class="q" x="14" y="204">user/sdk/src/kgate_arm.c does this for you; you only call the C functions.</text>
   </svg>
   <h2>Drivers a Pod can use today</h2>
   <table>
@@ -509,11 +509,11 @@ int pod_main(void)
   <h2>Adding a new device (changes KyronOS)</h2>
   <table>
     <tr><th>Step</th><th>Where</th><th>What to add</th></tr>
-    <tr><td>1</td><td><code>include/kyron/port.h</code></td><td>A driver function, at the end</td></tr>
-    <tr><td>2</td><td><code>ports/stm32h747-disco/src/</code></td><td>The driver. Start it on first use; stop it when the Pod ends</td></tr>
-    <tr><td>3</td><td><code>include/kyron/kgate.h</code></td><td>A new call number at the end; raise the minor version</td></tr>
-    <tr><td>4</td><td><code>services/kgate/kgate.c</code></td><td>Handle the call and check every pointer and length</td></tr>
-    <tr><td>5</td><td><code>sdk/src/kgate_arm.c</code></td><td>The C function Pods call</td></tr>
+    <tr><td>1</td><td><code>kernel/include/kyron/port.h</code></td><td>A driver function, at the end</td></tr>
+    <tr><td>2</td><td><code>hardware/stm32h747-disco/src/</code></td><td>The driver. Start it on first use; stop it when the Pod ends</td></tr>
+    <tr><td>3</td><td><code>kernel/include/kyron/kgate.h</code></td><td>A new call number at the end; raise the minor version</td></tr>
+    <tr><td>4</td><td><code>kernel/services/kgate/kgate.c</code></td><td>Handle the call and check every pointer and length</td></tr>
+    <tr><td>5</td><td><code>user/sdk/src/kgate_arm.c</code></td><td>The C function Pods call</td></tr>
     <tr><td>6</td><td><code>tests/</code>, then the board</td><td>Test good and bad arguments</td></tr>
   </table>
   <p>A new sensor needs no new call number: add an id and a structure to <code>kgate.h</code>, its size to <code>pod_sensor</code> in <code>kgate.c</code>, and read it in <code>port_sensor_read</code>. Never renumber or change an existing call: installed Pods depend on it.</p>
@@ -547,9 +547,9 @@ int pod_main(void)
   <h2>In a Pod project</h2>
   <table>
     <tr><th>File</th><th>Holds</th></tr>
-    <tr><td>include/kyron/kgate.h</td><td>The calls, structures and constants (next pages)</td></tr>
-    <tr><td>sdk/src/kgate_arm.c</td><td>The call instructions; linked into every Pod</td></tr>
-    <tr><td>sdk/gfx/pg.h, pg.c</td><td>Drawing library built on these calls</td></tr>
+    <tr><td>kernel/include/kyron/kgate.h</td><td>The calls, structures and constants (next pages)</td></tr>
+    <tr><td>user/sdk/src/kgate_arm.c</td><td>The call instructions; linked into every Pod</td></tr>
+    <tr><td>user/sdk/gfx/pg.h, pg.c</td><td>Drawing library built on these calls</td></tr>
   </table>
   <div class="foot"><span>KyronOS Guide</span><span>16</span></div>
 </section>
@@ -557,7 +557,7 @@ int pod_main(void)
 <section class="page">
   <div class="kicker">15 &middot; Library copy</div>
   <h1>kgate.h</h1>
-  <p><code>include/kyron/kgate.h</code></p>
+  <p><code>kernel/include/kyron/kgate.h</code></p>
 <pre class="listing">/* KGate API: the only way a Pod reaches the kernel. Versioned and append-only (GATE-05). */
 #ifndef KYRON_KGATE_H
 #define KYRON_KGATE_H
@@ -625,7 +625,7 @@ typedef struct {
 <section class="page">
   <div class="kicker">15 &middot; Library copy</div>
   <h1>kgate.h (continued)</h1>
-  <p><code>include/kyron/kgate.h</code></p>
+  <p><code>kernel/include/kyron/kgate.h</code></p>
 <pre class="listing">/* Fields of the kg_touch() result. The press counter changes with every new touch. */
 #define KG_TOUCH_DOWN(t) ((t) &gt;&gt; 31)
 #define KG_TOUCH_PRESS(t) (((t) &gt;&gt; 24) &amp; 0x7FU)
@@ -670,7 +670,7 @@ int32_t kg_sensor(uint32_t id, void *out);
 <section class="page">
   <div class="kicker">15 &middot; Library copy</div>
   <h1>pg.h</h1>
-  <p><code>sdk/gfx/pg.h</code></p>
+  <p><code>user/sdk/gfx/pg.h</code></p>
 <pre class="listing">/* Pod graphics: anti-aliased drawing into the Pod's frame in SDRAM, sent to the screen with
  * one system call. Lettering is Inter (SIL OFL), stored as distance fields. */
 #ifndef KYRON_PG_H
@@ -742,7 +742,7 @@ uint32_t pg_random(uint32_t limit);
 <section class="page">
   <div class="kicker">16 &middot; Flashing and recovery</div>
   <h1>Build, try, flash, undo</h1>
-  <p>Run these from <code>ports/stm32h747-disco</code>.</p>
+  <p>Run these from <code>hardware/stm32h747-disco</code>.</p>
   <table>
     <tr><th>Task</th><th>Command</th></tr>
     <tr><td>Build the system</td><td><code>cmake --preset debug</code> then <code>cmake --build --preset debug</code></td></tr>

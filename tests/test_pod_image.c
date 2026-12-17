@@ -1,5 +1,5 @@
 /* Host test for kernel/pod_image.c.
- * gcc -std=c11 -Iinclude -Ikernel tests/test_pod_image.c kernel/pod_image.c -o test && ./test */
+ * gcc -std=c11 -Ikernel/include -Ikernel tests/test_pod_image.c kernel/pod_image.c -o test && ./test */
 #include <assert.h>
 #include <stddef.h>
 #include <stdio.h>

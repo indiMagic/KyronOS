@@ -6,6 +6,9 @@ build/
 *.hex
 *.map
 
+# Built apps, copied here ready to install
+user/kpod/
+
 # ESP-IDF
 sdkconfig
 sdkconfig.old

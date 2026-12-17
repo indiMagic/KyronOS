@@ -1,7 +1,7 @@
 /* Host test: the Menu screen with a FAT16 card, install, checks and uninstall.
- * gcc -std=c11 -Iinclude -Ikernel -Iservices/graphics -Iservices/storage -Iservices/manage
- *     tests/test_manage.c services/manage/manage.c services/storage/fat.c kernel/pod_image.c
- *     services/graphics/graphics.c services/graphics/font/inter.c -o test && ./test */
+ * gcc -std=c11 -Ikernel/include -Ikernel -Ikernel/services/graphics -Ikernel/services/storage -Ikernel/services/manage
+ *     tests/test_manage.c kernel/services/manage/manage.c kernel/services/storage/fat.c kernel/pod_image.c
+ *     kernel/services/graphics/graphics.c kernel/services/graphics/font/inter.c -o test && ./test */
 #include <assert.h>
 #include <stddef.h>
 #include <stdio.h>

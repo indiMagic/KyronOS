@@ -106,5 +106,5 @@ kyron_add_pod(<target> NAME <text> PLACE <block> ICON <png> SOURCES <files>
 | local variables | stack |
 | `malloc` | heap |
 
-The layout is produced by `sdk/pod.ld`. The addresses come from the board port
-(`ports/stm32h747-disco/pod_memory.cmake` and `src/memmap.h`, which must agree).
+The layout is produced by `user/sdk/pod.ld`. The addresses come from the board port
+(`hardware/stm32h747-disco/pod_memory.cmake` and `src/memmap.h`, which must agree).

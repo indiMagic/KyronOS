@@ -20,14 +20,14 @@ Without touching the screen, send `tap X Y` over the serial port.
 
 ## Start at power-up
 
-`ports/stm32h747-disco/flash.ps1` (after building) writes KyronOS into the last 256 KB of internal
+`hardware/stm32h747-disco/flash.ps1` (after building) writes KyronOS into the last 256 KB of internal
 flash, `0x081C0000`, and points the Cortex-M7 boot address there. The firmware that was on the board
 is not overwritten but no longer starts: the Cortex-M4 is also left halted (option BCM4 = 0).
 `flash.ps1 -Undo` restores both settings. Loading into RAM keeps working either way.
 
 ## Pods
 
-Each Pod in `pods/<name>` has a 96x96 `icon.png`, its own place in QSPI flash, and its own stack
+Each Pod in `user/pods/<name>` has a 96x96 `icon.png`, its own place in QSPI flash, and its own stack
 and heap sizes (`kyron_add_pod` in its `CMakeLists.txt`). Its code runs from flash; only the stack,
 variables and heap use RAM, and that RAM is erased when the Pod ends for any reason.
 
@@ -50,7 +50,7 @@ to wherever there is room. The Menu also shows the free room. `hello`, `badread`
 `overflow` are test Pods and are not installed by default.
 
 `horizons` is a large Pod (9.2 MB): a gallery of twelve artworks that `make_art.py` paints when
-it is built (needs numpy and Pillow). Build it in `pods/horizons`, copy `build/horizons.kpod` to
+it is built (needs numpy and Pillow). Build it in `user/pods/horizons`, copy `user/kpod/horizons.kpod` to
 an SD card or USB drive and install it from the Menu.
 
 `skyglide` is a large game (10.3 MB): hold to climb through four painted worlds. It and
@@ -59,7 +59,7 @@ an SD card or USB drive and install it from the Menu.
 Pods read sensors with `kg_sensor` (KGate 0.4). A sensor driver starts when a Pod first asks and is
 shut down when the Pod ends. There are no permissions yet, so any Pod can use the microphone.
 
-The apps draw with `sdk/gfx/pg.h` (gradients, smooth shapes, own line font): a Pod draws a whole
+The apps draw with `user/sdk/gfx/pg.h` (gradients, smooth shapes, own line font): a Pod draws a whole
 frame in its own RAM and hands it to the kernel with one `kg_blit` call.
 
 ## Look
@@ -67,7 +67,7 @@ frame in its own RAM and hands it to the kernel with one `kg_blit` call.
 Home shows eight icons a page; swipe sideways to change page (dots show which). Lettering is Inter
 (SIL OFL, `third_party/Inter`), close to the iPhone's own font; regenerate it with
 `python tools/make-fonts.py Inter.ttf`. Icons come from `tools/make-icons.py`. Pods use the flat
-palette in `sdk/gfx/pg.h`.
+palette in `user/sdk/gfx/pg.h`.
 
 ## State
 
@@ -82,9 +82,9 @@ palette in `sdk/gfx/pg.h`.
 
 ## Layout
 
-`kernel/`, `services/`, `include/kyron/` hold no hardware code. `ports/stm32h747-disco/` holds the
-drivers. `sdk/` and `pods/` build apps. `tools/` and `tests/` run on the PC.
+`kernel/` (with `services/` and `include/kyron/` inside it) holds no hardware code. `hardware/stm32h747-disco/` holds the
+drivers. `user/` holds the apps (`pods/`), the SDK (`sdk/`) and built files (`kpod/`). `tools/` and `tests/` run on the PC.
 
 ## Installing and removing apps on the board
 
-Tap **Menu** at the top right of Home. Uninstall removes an app. Install opens a FAT32 SD card, or a FAT32 USB drive on the micro-AB connector CN1 (with an OTG adapter), and installs a `.kpod` file from any folder, after checking it. The USB code is ST's USB Host library (`ports/stm32h747-disco/vendor/usbh`, licence SLA0044).
+Tap **Menu** at the top right of Home. Uninstall removes an app. Install opens a FAT32 SD card, or a FAT32 USB drive on the micro-AB connector CN1 (with an OTG adapter), and installs a `.kpod` file from any folder, after checking it. The USB code is ST's USB Host library (`hardware/stm32h747-disco/vendor/usbh`, licence SLA0044).
