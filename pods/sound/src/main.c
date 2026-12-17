@@ -86,32 +86,32 @@ static void analyse(void)
 
 static uint16_t heat(float t)
 {
-    return t < 0.6f ? PG_RGB(60, 220, 180) : t < 0.82f ? PG_RGB(255, 205, 70) : PG_RGB(255, 90, 100);
+    return t < 0.6f ? PG_GREEN : t < 0.82f ? PG_YELLOW : PG_RED;
 }
 
 static void draw(bool ok)
 {
     char text[40];
 
-    pg_background(PG_RGB(20, 18, 44), PG_RGB(4, 6, 18));
-    pg_round(16, 12, 388, 196, 18, PG_RGB(34, 32, 70), PG_RGB(18, 18, 44), 255);
-    pg_round(420, 12, 364, 196, 18, PG_RGB(34, 32, 70), PG_RGB(18, 18, 44), 255);
+    pg_background(PG_BLACK, PG_BLACK);
+    pg_round(16, 12, 388, 196, 18, PG_CARD, PG_CARD, 255);
+    pg_round(420, 12, 364, 196, 18, PG_CARD, PG_CARD, 255);
 
     /* Dial: 36 ticks from quiet to loud. */
     float fill = clamp01((level - FLOOR_DB) / -FLOOR_DB);
     float held = clamp01((peak - FLOOR_DB) / -FLOOR_DB);
     for (int i = 0; i <= 36; i++) {
         float t = (float)i / 36.0f, a = -2.0f + 4.0f * t, s = sinf(a), c = -cosf(a);
-        uint16_t color = t <= fill && fill > 0.0f ? heat(t) : PG_RGB(64, 66, 104);
+        uint16_t color = t <= fill && fill > 0.0f ? heat(t) : PG_RAISED;
         pg_line(210 + s * 78, 116 + c * 78, 210 + s * 96, 116 + c * 96, 6.0f, color);
     }
     pg_circle(210 + sinf(-2.0f + 4.0f * held) * 87, 116 - cosf(-2.0f + 4.0f * held) * 87, 5.0f,
               PG_WHITE, 255);
     snprintf(text, sizeof text, "%d", (int)lroundf(level));
     pg_text_centred(210, 96, 48, PG_WHITE, text);
-    pg_text_centred(210, 158, 16, PG_RGB(150, 150, 210), "DB FULL SCALE");
+    pg_text_centred(210, 158, 16, PG_GREY, "dB full scale");
 
-    pg_text(436, 22, 16, PG_RGB(150, 150, 210), "WAVEFORM");
+    pg_text(436, 22, 16, PG_GREY, "Waveform");
     float mean = 0.0f, biggest = 600.0f;
     for (int i = 0; i < N; i++) {
         mean += (float)sound.samples[i] / N;
@@ -125,19 +125,19 @@ static void draw(bool ok)
         float y = 118.0f - ((float)sound.samples[i * 3] - mean) / biggest * 74.0f;
         if (i > 0) {
             pg_line(432.0f + (float)(i - 1) * 2.0f, last, 432.0f + (float)i * 2.0f, y, 2.5f,
-                    PG_RGB(90, 220, 255));
+                    PG_BLUE);
         }
         last = y;
     }
 
     for (int b = 0; b < BARS; b++) {
         int h = 6 + (int)(bars[b] * 180.0f), x = 18 + b * 24;
-        pg_round(x, 418 - h, 19, h, 6, heat(bars[b]), PG_RGB(60, 60, 160), 255);
+        pg_round(x, 418 - h, 19, h, 6, heat(bars[b]), heat(bars[b]), 255);
     }
-    pg_text(20, 220, 16, PG_RGB(150, 150, 210), "LOW");
-    pg_text(PG_W - 20 - pg_text_width(16, "HIGH"), 220, 16, PG_RGB(150, 150, 210), "HIGH");
+    pg_text(20, 220, 16, PG_GREY, "Low");
+    pg_text(PG_W - 20 - pg_text_width(16, "High"), 220, 16, PG_GREY, "High");
     if (!ok) {
-        pg_text_centred(400, 250, 28, PG_RGB(255, 90, 100), "NO MICROPHONE");
+        pg_text_centred(400, 250, 28, PG_RED, "No microphone");
     }
     pg_show();
 }

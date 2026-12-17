@@ -281,12 +281,11 @@ static void scan_pods(void)
 }
 
 static uint8_t icon_place[HOME_MAX_ICONS]; /* the flash place behind each icon on Home */
-static uint32_t icon_count;
 
-static void show_home(void)
+static void load_home(void)
 {
-    const char *names[HOME_MAX_ICONS] = {0};
-    const uint16_t *icons[HOME_MAX_ICONS] = {0};
+    static const char *names[HOME_MAX_ICONS];
+    static const uint16_t *icons[HOME_MAX_ICONS];
 
     uint32_t shown = 0;
     for (uint32_t i = 0; i < 32U && shown < HOME_MAX_ICONS; i++) {
@@ -300,8 +299,13 @@ static void show_home(void)
             shown++;
         }
     }
-    icon_count = shown;
-    home_draw(names, icons, notice[0] != '\0' ? notice : "Tap an icon to start a Pod");
+    home_set_pods(names, icons, (int)shown);
+}
+
+static void show_home(void)
+{
+    home_open(notice[0] != '\0' ? notice : NULL);
+    (void)home_draw();
     gfx_present();
 }
 
@@ -309,19 +313,27 @@ static void supervisor(void *arg)
 {
     (void)arg;
     scan_pods();
+    load_home();
     show_home();
     port_log("Kernel running; Home is shown");
 
     for (;;) {
+        char text[48];
         if (input_poll()) {
-            char text[48];
             snprintf(text, sizeof text, "Touch at %d, %d", touch.x, touch.y);
             port_log(text);
-            int icon = home_hit_icon(touch.x, touch.y);
-            if (icon >= 0 && (uint32_t)icon < icon_count) {
-                run_pod(icon_place[icon]);
-                show_home();
-            }
+        }
+        const int page = home_page();
+        int icon = home_input(touch.down, touch.x, touch.y, os_time_ms());
+        if (home_page() != page) {
+            snprintf(text, sizeof text, "Home: page %d", home_page() + 1);
+            port_log(text);
+        }
+        if (icon >= 0) {
+            run_pod(icon_place[icon]);
+            show_home();
+        } else if (home_draw()) {
+            gfx_present();
         }
         os_sleep_ms(TICK_MS);
     }

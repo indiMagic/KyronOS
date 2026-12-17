@@ -14,13 +14,13 @@ void gfx_size(int *width, int *height);
 gfx_rect_t gfx_screen(void);
 /* Fills rect, clipped to clip and the screen. */
 void gfx_fill(gfx_rect_t clip, gfx_rect_t rect, uint16_t color);
-/* Draws len characters with transparent background; large selects the 24-pixel font. */
+/* Draws len characters with transparent background; large selects the title font. */
 void gfx_text(gfx_rect_t clip, int x, int y, const char *text, int len, uint16_t color, int large);
-/* Copies a w by h RGB565 image to (x, y), clipped to the screen. */
-void gfx_image(int x, int y, int w, int h, const uint16_t *pixels);
+/* Draws a w by h RGB565 image at (x, y) with rounded corners, clipped to the screen. */
+void gfx_image_rounded(int x, int y, int w, int h, int radius, const uint16_t *pixels);
 /* Copies a rectangle of pixels to (x, y), clipped to clip and the screen. */
 void gfx_blit(gfx_rect_t clip, int x, int y, int w, int h, int stride, const uint16_t *pixels);
-int gfx_text_width(int len, int large);
+int gfx_text_width(const char *text, int len, int large);
 /* Shows what has been drawn since the last call, if anything. */
 void gfx_present(void);
 

@@ -34,24 +34,72 @@ void gfx_fill(gfx_rect_t clip, gfx_rect_t rect, uint16_t color)
     int y0 = max_of(max_of(rect.y, clip.y), 0);
     int x1 = min_of(min_of(rect.x + rect.w, clip.x + clip.w), width);
     int y1 = min_of(min_of(rect.y + rect.h, clip.y + clip.h), height);
+    const uint32_t two = color | ((uint32_t)color << 16);
 
-    for (int y = y0; y < y1; y++) {
-        for (int x = x0; x < x1; x++) {
-            buffer[y * width + x] = color;
+    for (int y = y0; y < y1 && x0 < x1; y++) {
+        uint16_t *to = buffer + y * width + x0;
+        int count = x1 - x0;
+        if (((uintptr_t)to & 2U) != 0) {
+            *to++ = color;
+            count--;
+        }
+        for (; count >= 2; count -= 2, to += 2) {
+            *(uint32_t *)(void *)to = two;
+        }
+        if (count > 0) {
+            *to = color;
         }
     }
     dirty = true;
 }
 
-void gfx_image(int x, int y, int w, int h, const uint16_t *pixels)
+/* Mixes color over one screen pixel; alpha 0-16. */
+static uint16_t mix(uint16_t back, uint16_t color, unsigned alpha)
 {
-    const gfx_rect_t screen = gfx_screen();
+    uint32_t b = (back | ((uint32_t)back << 16)) & 0x07E0F81FU;
+    uint32_t f = (color | ((uint32_t)color << 16)) & 0x07E0F81FU;
+    uint32_t m = ((((f - b) * (alpha * 2U)) >> 5) + b) & 0x07E0F81FU;
 
-    for (int row = 0; row < h; row++) {
-        for (int col = 0; col < w; col++) {
-            gfx_fill(screen, (gfx_rect_t){x + col, y + row, 1, 1}, pixels[row * w + col]);
+    return (uint16_t)(m | (m >> 16));
+}
+
+/* How much of pixel (col, row) a w by h rectangle with rounded corners covers, 0-16. */
+static unsigned corner_cover(int col, int row, int w, int h, int radius)
+{
+    int dx = col < radius ? radius - col : col >= w - radius ? col - (w - radius - 1) : 0;
+    int dy = row < radius ? radius - row : row >= h - radius ? row - (h - radius - 1) : 0;
+
+    if (dx == 0 || dy == 0) {
+        return 16;
+    }
+    unsigned cover = 0;
+    for (int sy = 0; sy < 4; sy++) {
+        for (int sx = 0; sx < 4; sx++) {
+            /* Eighths of a pixel from the corner's centre. */
+            int x = dx * 8 - 7 + sx * 2, y = dy * 8 - 7 + sy * 2;
+            cover += x * x + y * y <= radius * radius * 64;
         }
     }
+    return cover;
+}
+
+void gfx_image_rounded(int x, int y, int w, int h, int radius, const uint16_t *pixels)
+{
+    uint16_t width, height;
+    uint16_t *buffer = port_display_buffer(&width, &height);
+
+    for (int row = max_of(-y, 0); row < h && y + row < height; row++) {
+        for (int col = max_of(-x, 0); col < w && x + col < width; col++) {
+            uint16_t *to = &buffer[(y + row) * width + x + col];
+            unsigned cover = radius > 0 ? corner_cover(col, row, w, h, radius) : 16U;
+            if (cover == 16U) {
+                *to = pixels[row * w + col];
+            } else if (cover > 0) {
+                *to = mix(*to, pixels[row * w + col], cover);
+            }
+        }
+    }
+    dirty = true;
 }
 
 /* Word copies: the C library's small memcpy moves one byte at a time. */
@@ -86,30 +134,48 @@ void gfx_blit(gfx_rect_t clip, int x, int y, int w, int h, int stride, const uin
     dirty = true;
 }
 
-int gfx_text_width(int len, int large)
+static const gfx_glyph_t *glyph_of(const gfx_font_t *font, char c)
 {
-    return len * (large ? Font24.Width : Font16.Width);
+    unsigned n = (uint8_t)c;
+    return &font->glyphs[(n < 32 || n > 126 ? '.' : n) - 32];
+}
+
+int gfx_text_width(const char *text, int len, int large)
+{
+    const gfx_font_t *font = large ? &gfx_font_title : &gfx_font_label;
+    int total = 0;
+
+    for (int i = 0; i < len; i++) {
+        total += glyph_of(font, text[i])->advance;
+    }
+    return total;
 }
 
 void gfx_text(gfx_rect_t clip, int x, int y, const char *text, int len, uint16_t color, int large)
 {
-    const sFONT *font = large ? &Font24 : &Font16;
-    const int row_bytes = (font->Width + 7) / 8;
+    const gfx_font_t *font = large ? &gfx_font_title : &gfx_font_label;
+    const int baseline = y + (large ? 19 : 13);
+    uint16_t width, height;
+    uint16_t *buffer = port_display_buffer(&width, &height);
+    const int x0 = max_of(clip.x, 0), y0 = max_of(clip.y, 0);
+    const int x1 = min_of(clip.x + clip.w, width), y1 = min_of(clip.y + clip.h, height);
 
-    for (int i = 0; i < len; i++, x += font->Width) {
-        int c = (uint8_t)text[i];
-        if (c < 32 || c > 126) {
-            c = '.';
-        }
-        const uint8_t *glyph = &font->table[(c - 32) * font->Height * row_bytes];
-        for (int row = 0; row < font->Height; row++) {
-            for (int col = 0; col < font->Width; col++) {
-                if (glyph[row * row_bytes + col / 8] & (0x80 >> (col % 8))) {
-                    gfx_fill(clip, (gfx_rect_t){x + col, y + row, 1, 1}, color);
+    for (int i = 0; i < len; i++) {
+        const gfx_glyph_t *g = glyph_of(font, text[i]);
+        const uint8_t *data = font->data + g->offset;
+        for (int row = 0; row < g->h; row++) {
+            for (int col = 0; col < g->w; col++) {
+                int n = row * g->w + col, px = x + g->left + col, py = baseline + g->top + row;
+                unsigned a = (n & 1) ? data[n / 2] & 15U : data[n / 2] >> 4;
+                if (a != 0 && px >= x0 && px < x1 && py >= y0 && py < y1) {
+                    uint16_t *to = &buffer[py * width + px];
+                    *to = mix(*to, color, a + (a >> 3)); /* 0-15 to 0-16 */
                 }
             }
         }
+        x += g->advance;
     }
+    dirty = true;
 }
 
 void gfx_present(void)

@@ -47,6 +47,13 @@ shut down when the Pod ends. There are no permissions yet, so any Pod can use th
 The apps draw with `sdk/gfx/pg.h` (gradients, smooth shapes, own line font): a Pod draws a whole
 frame in its own RAM and hands it to the kernel with one `kg_blit` call.
 
+## Look
+
+Home shows eight icons a page; swipe sideways to change page (dots show which). Lettering is Inter
+(SIL OFL, `third_party/Inter`), close to the iPhone's own font; regenerate it with
+`python tools/make-fonts.py Inter.ttf`. Icons come from `tools/make-icons.py`. Pods use the flat
+palette in `sdk/gfx/pg.h`.
+
 ## State
 
 | Working | Not built yet |

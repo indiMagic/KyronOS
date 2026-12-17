@@ -14,9 +14,9 @@ typedef struct {
 } track_t;
 
 static track_t tracks[3] = {
-    {"PROCESSOR TEMPERATURE", "C", PG_RGB(255, 130, 90), 4.0f, {0}},
-    {"SUPPLY VOLTAGE", "V", PG_RGB(90, 220, 255), 0.1f, {0}},
-    {"BACKUP BATTERY", "V", PG_RGB(130, 235, 140), 0.2f, {0}},
+    {"Processor temperature", "C", PG_ORANGE, 4.0f, {0}},
+    {"Supply voltage", "V", PG_BLUE, 0.1f, {0}},
+    {"Backup battery", "V", PG_GREEN, 0.2f, {0}},
 };
 static int count;
 
@@ -24,8 +24,8 @@ static void card(int y, const track_t *t)
 {
     char text[24];
 
-    pg_round(16, y, 768, 128, 18, PG_RGB(30, 38, 66), PG_RGB(16, 22, 44), 255);
-    pg_text(36, y + 16, 16, PG_RGB(150, 165, 210), t->name);
+    pg_round(16, y, 768, 128, 18, PG_CARD, PG_CARD, 255);
+    pg_text(36, y + 16, 16, PG_GREY, t->name);
     if (count == 0) {
         return;
     }
@@ -49,7 +49,6 @@ static void card(int y, const track_t *t)
         last_x = x;
         last_y = py;
     }
-    pg_glow(last_x, last_y, 16.0f, t->color, 200);
     pg_circle(last_x, last_y, 4.0f, PG_WHITE, 255);
 }
 
@@ -78,7 +77,7 @@ int pod_main(void)
             }
             count++;
         }
-        pg_background(PG_RGB(12, 18, 36), PG_RGB(4, 8, 18));
+        pg_background(PG_BLACK, PG_BLACK);
         for (int i = 0; i < 3; i++) {
             card(10 + i * 140, &tracks[i]);
         }

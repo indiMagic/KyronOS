@@ -75,7 +75,7 @@ static float centre_y(int i) { return (float)(BOARD_Y + (i / 3) * CELL + CELL / 
 static void score_row(int y, const char *name, int value, uint16_t color)
 {
     char text[16];
-    pg_round(520, y, 232, 64, 16, PG_RGB(44, 36, 80), PG_RGB(28, 22, 56), 255);
+    pg_round(520, y, 232, 64, 16, PG_CARD, PG_CARD, 255);
     pg_text(540, y + 21, 22, color, name);
     snprintf(text, sizeof text, "%d", value);
     pg_text(732 - pg_text_width(32, text), y + 16, 32, PG_WHITE, text);
@@ -83,35 +83,33 @@ static void score_row(int y, const char *name, int value, uint16_t color)
 
 static void draw(bool your_turn, int line)
 {
-    pg_background(PG_RGB(34, 20, 58), PG_RGB(10, 6, 24));
+    pg_background(PG_BLACK, PG_BLACK);
     for (int i = 0; i < 9; i++) {
         int x = BOARD_X + (i % 3) * CELL, y = BOARD_Y + (i / 3) * CELL;
-        pg_round(x + 5, y + 5, CELL - 10, CELL - 10, 20, PG_RGB(60, 48, 104), PG_RGB(38, 30, 72), 255);
+        pg_round(x + 5, y + 5, CELL - 10, CELL - 10, 20, PG_CARD, PG_CARD, 255);
         float cx = centre_x(i), cy = centre_y(i);
         if (cells[i] == CROSS) {
-            pg_glow(cx, cy, 60.0f, PG_RGB(60, 220, 255), 70);
-            pg_line(cx - 32, cy - 32, cx + 32, cy + 32, 16.0f, PG_RGB(90, 225, 255));
-            pg_line(cx - 32, cy + 32, cx + 32, cy - 32, 16.0f, PG_RGB(90, 225, 255));
+            pg_line(cx - 32, cy - 32, cx + 32, cy + 32, 16.0f, PG_BLUE);
+            pg_line(cx - 32, cy + 32, cx + 32, cy - 32, 16.0f, PG_BLUE);
         } else if (cells[i] == NOUGHT) {
-            pg_glow(cx, cy, 60.0f, PG_RGB(255, 110, 180), 70);
-            pg_circle(cx, cy, 42.0f, PG_RGB(255, 125, 190), 255);
-            pg_circle(cx, cy, 27.0f, PG_RGB(48, 38, 88), 255);
+            pg_circle(cx, cy, 42.0f, PG_ORANGE, 255);
+            pg_circle(cx, cy, 27.0f, PG_CARD, 255);
         }
     }
     if (line >= 0) {
         int a = lines[line][0], b = lines[line][2];
-        pg_line(centre_x(a), centre_y(a), centre_x(b), centre_y(b), 12.0f, PG_RGB(255, 230, 110));
+        pg_line(centre_x(a), centre_y(a), centre_x(b), centre_y(b), 12.0f, PG_WHITE);
     }
-    score_row(34, "YOU", wins, PG_RGB(90, 225, 255));
-    score_row(110, "BOARD", losses, PG_RGB(255, 125, 190));
-    score_row(186, "DRAWS", draws, PG_RGB(180, 180, 220));
-    const char *status = line >= 0 ? (cells[lines[line][0]] == CROSS ? "YOU WIN!" : "BOARD WINS")
-                         : full()  ? "A DRAW"
-                         : your_turn ? "YOUR TURN"
-                                     : "THINKING...";
+    score_row(34, "You", wins, PG_BLUE);
+    score_row(110, "Board", losses, PG_ORANGE);
+    score_row(186, "Draws", draws, PG_GREY);
+    const char *status = line >= 0 ? (cells[lines[line][0]] == CROSS ? "You win!" : "Board wins")
+                         : full()  ? "A draw"
+                         : your_turn ? "Your turn"
+                                     : "Thinking...";
     pg_text_centred(636, 294, 28, PG_WHITE, status);
     if (line >= 0 || full()) {
-        pg_text_centred(636, 348, 18, PG_RGB(170, 160, 220), "TAP TO PLAY AGAIN");
+        pg_text_centred(636, 348, 18, PG_GREY, "Tap to play again");
     }
     pg_show();
 }

@@ -3,6 +3,8 @@
 #include <math.h>
 #include <string.h>
 
+#include "pg_font.h"
+
 static uint16_t frame[PG_W * PG_H];
 
 static float clamp01(float v)
@@ -134,105 +136,76 @@ void pg_line(float x0, float y0, float x1, float y1, float width, uint16_t color
     }
 }
 
-/* Stroke font on a grid 4 wide and 6 high. Each pair of digits is a point (x, y);
- * a space lifts the pen. Lower case is drawn as capitals. */
-static const char *glyph(char c)
+/* The glyph for a character; '*', '~' and '<' stand for times, divide and backspace. */
+static const pg_glyph_t *glyph(char c)
 {
-    static const char *const digits[] = {
-        "103041453616050110 1531",
-        "112026 0646",
-        "01103041420646",
-        "011030414233 1333 334445361605",
-        "36300444",
-        "400003334445361605",
-        "30100105163645443303",
-        "004016",
-        "103041423313020110 130405163645443313",
-        "43130201103041453616",
-    };
-    static const char *const capitals[] = {
-        "0602204246 0444", "06003041423303 3344453606", "4130100105163645", "06003041453606",
-        "40000646 0333", "400006 0333", "41301001051636454323", "0006 4046 0343", "1030 2026 1636",
-        "4045361605", "0006 400346", "000646", "0600234046", "06004640", "103041453616050110",
-        "06003041423303", "103041453616050110 2446", "06003041423303 2346", "413010010213334445361605",
-        "0040 2026", "000516364540", "00022624 2642 4440 0004", "0016233640", "0046 4006", "002340 2326",
-        "00400646",
-    };
+    unsigned n = (uint8_t)c;
 
-    if (c >= '0' && c <= '9') {
-        return digits[c - '0'];
+    if (c == '*') {
+        return &pg_glyphs[95];
     }
-    if (c >= 'a' && c <= 'z') {
-        c = (char)(c - 'a' + 'A');
+    if (c == '~') {
+        return &pg_glyphs[96];
     }
-    if (c == 'M') {
-        return "0600234046";
+    if (c == '<') {
+        return &pg_glyphs[97];
     }
-    if (c == 'W') {
-        return "0016233640";
-    }
-    if (c == 'V') {
-        return "002640";
-    }
-    if (c >= 'A' && c <= 'Z') {
-        return capitals[c - 'A'];
-    }
-    switch (c) {
-    case '+': return "2125 0343";
-    case '-': return "0343";
-    case '*': return "0145 4105";
-    case '~': return "0343 2121 2525"; /* divide */
-    case '/': return "0640";
-    case '=': return "0242 0444";
-    case '.': return "2626";
-    case ',': return "2617";
-    case ':': return "2222 2525";
-    case '!': return "2024 2626";
-    case '%': return "0640 0101 4545";
-    case '<': return "104046160310 2234 3224"; /* backspace */
-    case '>': return "004306";
-    default: return "";
-    }
-}
-
-static int advance(int size)
-{
-    return size * 5 / 6 + size / 12 + 1;
+    return &pg_glyphs[(n < 32 || n > 126 ? '.' : n) - 32];
 }
 
 int pg_text_width(int size, const char *text)
 {
-    int n = (int)strlen(text);
+    float scale = (float)size / PG_FONT_CAP, width = 0.0f;
 
-    return n ? n * advance(size) - (advance(size) - size * 2 / 3) : 0;
+    for (; *text; text++) {
+        width += (float)glyph(*text)->advance / 16.0f * scale;
+    }
+    return (int)(width + 0.5f);
 }
 
+/* One glyph from its distance field, scaled to the size asked for. */
+static void draw_glyph(const pg_glyph_t *g, float ox, float oy, float scale, uint16_t color)
+{
+    const uint8_t *d = pg_glyph_data + g->offset;
+    float left = ox + (float)g->left * scale, top = oy + (float)g->top * scale;
+    int x0 = (int)floorf(left), x1 = (int)ceilf(left + (float)g->w * scale);
+    int y0 = (int)floorf(top), y1 = (int)ceilf(top + (float)g->h * scale);
+    float step = 1.0f / scale;
+    /* Field units to screen pixels. */
+    float gain = (float)PG_FONT_SPREAD / 127.0f * scale;
+
+    for (int y = y0; y < y1; y++) {
+        float v = ((float)y + 0.5f - top) * step - 0.5f;
+        v = v < 0.0f ? 0.0f : v > (float)(g->h - 1) ? (float)(g->h - 1) : v;
+        int row = (int)v, below = row + 1 < g->h ? row + 1 : row;
+        float fy = v - (float)row;
+        for (int x = x0; x < x1; x++) {
+            float u = ((float)x + 0.5f - left) * step - 0.5f;
+            u = u < 0.0f ? 0.0f : u > (float)(g->w - 1) ? (float)(g->w - 1) : u;
+            int col = (int)u, right = col + 1 < g->w ? col + 1 : col;
+            float fx = u - (float)col;
+            float a = d[row * g->w + col], b = d[row * g->w + right];
+            float c = d[below * g->w + col], e = d[below * g->w + right];
+            float upper = a + (b - a) * fx, lower = c + (e - c) * fx;
+            float cover = clamp01((upper + (lower - upper) * fy - 128.0f) * gain + 0.5f);
+            if (cover > 0.0f) {
+                blend(x, y, color, (int)(cover * 255.0f));
+            }
+        }
+    }
+}
+
+/* (x, y) is the top left of a capital letter; size is its height. */
 void pg_text(int x, int y, int size, uint16_t color, const char *text)
 {
-    float unit = (float)size / 6.0f;
-    float width = (float)size / 8.0f + 0.6f;
+    float scale = (float)size / PG_FONT_CAP, pen = (float)x;
 
-    for (; *text; text++, x += advance(size)) {
-        const char *g = glyph(*text);
-        float px = 0, py = 0;
-        bool pen = false;
-        while (g[0] && g[1]) {
-            if (g[0] == ' ') {
-                pen = false;
-                g++;
-                continue;
-            }
-            float nx = (float)x + (float)(g[0] - '0') * unit, ny = (float)y + (float)(g[1] - '0') * unit;
-            g += 2;
-            if (pen) {
-                pg_line(px, py, nx, ny, width, color);
-            } else if (*g == ' ' || *g == '\0') {
-                pg_circle(nx, ny, width * 0.6f, color, 255);
-            }
-            px = nx;
-            py = ny;
-            pen = true;
+    for (; *text; text++) {
+        const pg_glyph_t *g = glyph(*text);
+        if (g->w != 0) {
+            draw_glyph(g, pen, (float)(y + size), scale, color);
         }
+        pen += (float)g->advance / 16.0f * scale;
     }
 }
 

@@ -50,24 +50,24 @@ static void symbol(int kind, float cx, float cy, uint16_t back)
     static const int8_t bolt[][2] = {{8, -34}, {-20, 6}, {-2, 6}, {-8, 34}, {20, -6}, {2, -6}};
 
     switch (kind) {
-    case 0: pg_circle(cx, cy, 30.0f, PG_RGB(230, 60, 80), 255); break;
+    case 0: pg_circle(cx, cy, 30.0f, PG_RED, 255); break;
     case 1:
-        pg_circle(cx, cy, 32.0f, PG_RGB(40, 130, 230), 255);
+        pg_circle(cx, cy, 32.0f, PG_BLUE, 255);
         pg_circle(cx, cy, 18.0f, back, 255);
         break;
-    case 2: polygon(cx, cy, square, 4, PG_RGB(30, 170, 90)); break;
-    case 3: polygon(cx, cy, diamond, 4, PG_RGB(140, 80, 220)); break;
-    case 4: polygon(cx, cy, triangle, 3, PG_RGB(240, 130, 20)); break;
-    case 5: polygon(cx, cy, star, 10, PG_RGB(220, 165, 0)); break;
+    case 2: polygon(cx, cy, square, 4, PG_GREEN); break;
+    case 3: polygon(cx, cy, diamond, 4, PG_RGB(175, 82, 222)); break;
+    case 4: polygon(cx, cy, triangle, 3, PG_ORANGE); break;
+    case 5: polygon(cx, cy, star, 10, PG_ORANGE); break;
     case 6:
-        pg_line(cx - 30, cy, cx + 30, cy, 18.0f, PG_RGB(0, 160, 170));
-        pg_line(cx, cy - 30, cx, cy + 30, 18.0f, PG_RGB(0, 160, 170));
+        pg_line(cx - 30, cy, cx + 30, cy, 18.0f, PG_BLUE);
+        pg_line(cx, cy - 30, cx, cy + 30, 18.0f, PG_BLUE);
         break;
-    case 7: polygon(cx, cy, bolt, 6, PG_RGB(230, 70, 170)); break;
+    case 7: polygon(cx, cy, bolt, 6, PG_RED); break;
     default:
-        pg_circle(cx, cy - 20, 14.0f, PG_RGB(60, 60, 90), 255);
-        pg_circle(cx - 21, cy + 16, 14.0f, PG_RGB(60, 60, 90), 255);
-        pg_circle(cx + 21, cy + 16, 14.0f, PG_RGB(60, 60, 90), 255);
+        pg_circle(cx, cy - 20, 14.0f, PG_CARD, 255);
+        pg_circle(cx - 21, cy + 16, 14.0f, PG_CARD, 255);
+        pg_circle(cx + 21, cy + 16, 14.0f, PG_CARD, 255);
         break;
     }
 }
@@ -76,27 +76,25 @@ static void draw(void)
 {
     char text[32];
 
-    pg_background(PG_RGB(8, 54, 66), PG_RGB(4, 18, 30));
-    snprintf(text, sizeof text, "MOVES %d", moves);
+    pg_background(PG_BLACK, PG_BLACK);
+    snprintf(text, sizeof text, "Moves %d", moves);
     pg_text(LEFT, 18, 22, PG_WHITE, text);
-    snprintf(text, sizeof text, "PAIRS %d/%d", pairs, CARDS / 2);
-    pg_text(PG_W - LEFT - pg_text_width(22, text), 18, 22, PG_RGB(140, 230, 220), text);
+    snprintf(text, sizeof text, "Pairs %d/%d", pairs, CARDS / 2);
+    pg_text(PG_W - LEFT - pg_text_width(22, text), 18, 22, PG_GREY, text);
     for (int i = 0; i < CARDS; i++) {
         int x = LEFT + (i % COLS) * (CARD_W + 6), y = TOP + (i / COLS) * (CARD_H + 6);
         if (open[i] || found[i]) {
-            uint16_t back = found[i] ? PG_RGB(200, 245, 215) : PG_RGB(250, 248, 240);
+            uint16_t back = found[i] ? PG_RGB(214, 245, 222) : PG_WHITE;
             pg_round(x, y, CARD_W, CARD_H, 16, back, back, 255);
             symbol(face[i], (float)(x + CARD_W / 2), (float)(y + CARD_H / 2), back);
         } else {
-            pg_round(x, y, CARD_W, CARD_H, 16, PG_RGB(60, 190, 190), PG_RGB(20, 100, 130), 255);
-            pg_circle((float)(x + CARD_W / 2), (float)(y + CARD_H / 2), 24.0f, PG_WHITE, 50);
-            pg_circle((float)(x + CARD_W / 2), (float)(y + CARD_H / 2), 12.0f, PG_WHITE, 90);
+            pg_round(x, y, CARD_W, CARD_H, 16, PG_RAISED, PG_RAISED, 255);
         }
     }
     if (pairs == CARDS / 2) {
-        pg_round(190, 150, 420, 150, 24, PG_RGB(20, 90, 100), PG_RGB(8, 40, 56), 240);
-        pg_text_centred(400, 176, 42, PG_WHITE, "WELL DONE!");
-        pg_text_centred(400, 252, 18, PG_RGB(160, 235, 225), "TAP TO PLAY AGAIN");
+        pg_round(190, 150, 420, 150, 24, PG_CARD, PG_CARD, 240);
+        pg_text_centred(400, 176, 42, PG_WHITE, "Well done!");
+        pg_text_centred(400, 252, 18, PG_GREY, "Tap to play again");
     }
     pg_show();
 }

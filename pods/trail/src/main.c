@@ -81,40 +81,38 @@ static void draw(void)
 {
     char text[32];
 
-    pg_background(PG_RGB(6, 18, 30), PG_RGB(2, 6, 14));
-    snprintf(text, sizeof text, "SCORE %d", score);
+    pg_background(PG_BLACK, PG_BLACK);
+    snprintf(text, sizeof text, "Score %d", score);
     pg_text(16, 12, 20, PG_WHITE, text);
-    snprintf(text, sizeof text, "BEST %d", best);
-    pg_text(PG_W - 16 - pg_text_width(20, text), 12, 20, PG_RGB(120, 200, 190), text);
-    pg_round(LEFT - 2, TOP - 2, COLS * CELL + 4, ROWS * CELL + 4, 10, PG_RGB(12, 34, 48),
-             PG_RGB(8, 22, 34), 255);
+    snprintf(text, sizeof text, "Best %d", best);
+    pg_text(PG_W - 16 - pg_text_width(20, text), 12, 20, PG_GREY, text);
+    pg_round(LEFT - 2, TOP - 2, COLS * CELL + 4, ROWS * CELL + 4, 10, PG_CARD,
+             PG_CARD, 255);
     for (int y = 0; y < ROWS; y++) {
         for (int x = 0; x < COLS; x++) {
-            pg_rect((int)cx(x), (int)cy(y), 2, 2, PG_RGB(40, 80, 96));
+            pg_rect((int)cx(x), (int)cy(y), 2, 2, PG_RAISED);
         }
     }
 
     float pulse = 1.0f + 0.15f * sinf((float)ticks / 4.0f);
-    pg_glow(cx(food_x), cy(food_y), 30.0f * pulse, PG_RGB(255, 80, 190), 200);
-    pg_circle(cx(food_x), cy(food_y), 8.0f * pulse, PG_RGB(255, 190, 230), 255);
+    pg_circle(cx(food_x), cy(food_y), 8.0f * pulse, PG_RED, 255);
 
     for (int i = length - 1; i >= 0; i--) {
         int g = 255 - (i * 150) / length;
-        uint16_t color = PG_RGB(30, g, 255 - g / 3);
+        uint16_t color = PG_RGB(48, g, 88);
         if (i % 2 == 0) {
-            pg_glow(cx(body[i].x), cy(body[i].y), 20.0f, color, 110);
         }
         if (i > 0) {
             pg_line(cx(body[i].x), cy(body[i].y), cx(body[i - 1].x), cy(body[i - 1].y), 15.0f, color);
         }
     }
-    pg_circle(cx(body[0].x), cy(body[0].y), 11.0f, PG_RGB(200, 255, 245), 255);
+    pg_circle(cx(body[0].x), cy(body[0].y), 11.0f, PG_WHITE, 255);
 
     if (!alive || !started) {
-        pg_round(180, 150, 440, 140, 22, PG_RGB(20, 60, 80), PG_RGB(8, 28, 44), 230);
-        pg_text_centred(400, 176, 38, PG_WHITE, alive ? "NEON TRAIL" : "CRASHED");
-        pg_text_centred(400, 236, 18, PG_RGB(160, 230, 220), "TAP A SIDE TO TURN");
-        pg_text_centred(400, 262, 16, PG_RGB(120, 170, 180), alive ? "TAP TO START" : "TAP TO PLAY AGAIN");
+        pg_round(180, 150, 440, 140, 22, PG_CARD, PG_CARD, 230);
+        pg_text_centred(400, 176, 38, PG_WHITE, alive ? "Neon Trail" : "Crashed");
+        pg_text_centred(400, 236, 18, PG_GREY, "Tap a side to turn");
+        pg_text_centred(400, 262, 16, PG_GREY, alive ? "Tap to start" : "Tap to play again");
     }
     pg_show();
 }

@@ -15,9 +15,9 @@
 #define SPARKS 60
 
 static const uint16_t colors[ROWS][2] = {
-    {PG_RGB(255, 110, 130), PG_RGB(210, 40, 80)},  {PG_RGB(255, 180, 80), PG_RGB(225, 110, 20)},
-    {PG_RGB(255, 235, 100), PG_RGB(215, 170, 10)}, {PG_RGB(100, 235, 150), PG_RGB(20, 160, 90)},
-    {PG_RGB(100, 190, 255), PG_RGB(30, 100, 220)},
+    {PG_RED, PG_RED},  {PG_ORANGE, PG_ORANGE},
+    {PG_YELLOW, PG_YELLOW}, {PG_GREEN, PG_GREEN},
+    {PG_BLUE, PG_BLUE},
 };
 
 static struct { float x, y, vx, vy; int life; uint16_t color; } sparks[SPARKS];
@@ -108,21 +108,20 @@ static void draw(void)
 {
     char text[32];
 
-    pg_background(PG_RGB(20, 14, 48), PG_RGB(4, 6, 20));
-    pg_round(0, 0, PG_W, 40, 0, PG_RGB(40, 32, 80), PG_RGB(28, 22, 60), 255);
-    snprintf(text, sizeof text, "SCORE %d", score);
+    pg_background(PG_BLACK, PG_BLACK);
+    pg_round(0, 0, PG_W, 40, 0, PG_CARD, PG_CARD, 255);
+    snprintf(text, sizeof text, "Score %d", score);
     pg_text(16, 11, 18, PG_WHITE, text);
-    snprintf(text, sizeof text, "LEVEL %d", level);
-    pg_text_centred(400, 11, 18, PG_RGB(160, 170, 230), text);
+    snprintf(text, sizeof text, "Level %d", level);
+    pg_text_centred(400, 11, 18, PG_GREY, text);
     for (int i = 0; i < lives; i++) {
-        pg_circle(PG_W - 24.0f - (float)i * 26.0f, 20.0f, 8.0f, PG_RGB(255, 90, 120), 255);
+        pg_circle(PG_W - 24.0f - (float)i * 26.0f, 20.0f, 8.0f, PG_RED, 255);
     }
     for (int r = 0; r < ROWS; r++) {
         for (int c = 0; c < COLS; c++) {
             if (wall[r][c]) {
                 int x = WALL_X + c * (BRICK_W + 4), y = WALL_Y + r * (BRICK_H + 4);
                 pg_round(x, y, BRICK_W, BRICK_H, 7, colors[r][0], colors[r][1], 255);
-                pg_round(x + 5, y + 3, BRICK_W - 10, 6, 3, PG_WHITE, PG_WHITE, 70);
             }
         }
     }
@@ -136,18 +135,16 @@ static void draw(void)
                       sparks[i].life * 14);
         }
     }
-    pg_glow(paddle, PADDLE_Y + 8.0f, paddle_w * 0.6f, PG_RGB(60, 200, 255), 90);
-    pg_round((int)(paddle - paddle_w / 2), PADDLE_Y, (int)paddle_w, 16, 8, PG_RGB(170, 240, 255),
-             PG_RGB(30, 140, 220), 255);
-    pg_glow(bx, by, 26.0f, PG_RGB(255, 240, 180), 170);
-    pg_circle(bx, by, RADIUS, PG_RGB(255, 250, 225), 255);
+    pg_round((int)(paddle - paddle_w / 2), PADDLE_Y, (int)paddle_w, 16, 8, PG_WHITE,
+             PG_WHITE, 255);
+    pg_circle(bx, by, RADIUS, PG_WHITE, 255);
 
     if (lives == 0) {
-        pg_round(200, 170, 400, 120, 22, PG_RGB(60, 30, 80), PG_RGB(30, 16, 46), 235);
-        pg_text_centred(400, 192, 40, PG_WHITE, "GAME OVER");
-        pg_text_centred(400, 254, 18, PG_RGB(190, 180, 230), "TAP TO PLAY AGAIN");
+        pg_round(200, 170, 400, 120, 22, PG_CARD, PG_CARD, 235);
+        pg_text_centred(400, 192, 40, PG_WHITE, "Game Over");
+        pg_text_centred(400, 254, 18, PG_GREY, "Tap to play again");
     } else if (!moving) {
-        pg_text_centred(400, 290, 22, PG_RGB(190, 200, 255), "TAP TO LAUNCH");
+        pg_text_centred(400, 290, 22, PG_GREY, "Tap to launch");
     }
     pg_show();
 }

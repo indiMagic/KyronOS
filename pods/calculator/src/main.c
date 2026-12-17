@@ -99,24 +99,24 @@ static void press(const char *key)
 
 static void draw(int down_col, int down_row)
 {
-    pg_background(PG_RGB(18, 20, 38), PG_RGB(6, 8, 16));
-    pg_round(12, 8, 776, 100, 18, PG_RGB(44, 52, 86), PG_RGB(28, 34, 60), 255);
-    pg_text(776 - pg_text_width(18, history), 20, 18, PG_RGB(140, 160, 205), history);
+    pg_background(PG_BLACK, PG_BLACK);
+    pg_round(12, 8, 776, 100, 18, PG_BLACK, PG_BLACK, 255);
+    pg_text(776 - pg_text_width(18, history), 20, 18, PG_GREY, history);
     pg_text(772 - pg_text_width(46, entry), 50, 46, PG_WHITE, entry);
 
     for (int r = 0; r < ROWS; r++) {
         for (int c = 0; c < COLS; c++) {
-            uint16_t top = PG_RGB(62, 70, 108), bottom = PG_RGB(40, 46, 76);
+            uint16_t top = PG_RGB(51, 51, 54), bottom = PG_RGB(51, 51, 54);
             if (c == 3) {
-                top = PG_RGB(255, 170, 60);
-                bottom = PG_RGB(226, 110, 30);
+                top = PG_ORANGE;
+                bottom = PG_ORANGE;
             } else if (r == 0) {
-                top = PG_RGB(110, 122, 160);
-                bottom = PG_RGB(80, 90, 126);
+                top = PG_RGB(110, 110, 115);
+                bottom = PG_RGB(110, 110, 115);
             }
             if (r == 4 && c == 3) {
-                top = PG_RGB(60, 210, 140);
-                bottom = PG_RGB(24, 150, 100);
+                top = PG_ORANGE;
+                bottom = PG_ORANGE;
             }
             bool down = c == down_col && r == down_row;
             int y = KEY_Y(r) + (down ? 2 : 0);

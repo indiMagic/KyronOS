@@ -1,89 +1,21 @@
-/**
-  ******************************************************************************
-  * @file    fonts.h
-  * @author  MCD Application Team
-  * @brief   This file provide definition for fonts to be used for STM32xx-EVAL's
-  *          LCD driver
-  ******************************************************************************
-  * @attention
-  *
-  * <h2><center>&copy; Copyright (c) 2018 STMicroelectronics.
-  * All rights reserved.</center></h2>
-  *
-  * This software component is licensed by ST under BSD 3-Clause license,
-  * the "License"; You may not use this file except in compliance with the
-  * License. You may obtain a copy of the License at:
-  *                        opensource.org/licenses/BSD-3-Clause
-  *
-  ******************************************************************************
-  */
+/* Smooth fonts: 4 bits of coverage per pixel. */
+#ifndef KYRON_FONTS_H
+#define KYRON_FONTS_H
 
-/* Define to prevent recursive inclusion -------------------------------------*/
-#ifndef FONTS_H
-#define FONTS_H
-
-#ifdef __cplusplus
- extern "C" {
-#endif
-
-/* Includes ------------------------------------------------------------------*/
 #include <stdint.h>
 
-/** @addtogroup Utilities
-  * @{
-  */
+typedef struct {
+    uint16_t offset; /* into the data */
+    uint8_t w, h;
+    int8_t left, top; /* from the pen position on the baseline */
+    uint8_t advance;
+} gfx_glyph_t;
 
-/** @addtogroup STM32_EVAL
-  * @{
-  */
+typedef struct {
+    const gfx_glyph_t *glyphs; /* characters 32 to 126 */
+    const uint8_t *data;
+} gfx_font_t;
 
-/** @addtogroup Common
-  * @{
-  */
+extern const gfx_font_t gfx_font_label, gfx_font_title;
 
-/** @addtogroup FONTS
-  * @{
-  */
-
-/** @defgroup FONTS_Exported_Types Exported Types
-  * @{
-  */
-typedef struct _tFont
-{
-  const uint8_t *table;
-  uint16_t Width;
-  uint16_t Height;
-} sFONT;
-
-extern sFONT Font24;
-extern sFONT Font20;
-extern sFONT Font16;
-extern sFONT Font12;
-extern sFONT Font8;
-/**
-  * @}
-  */
-
-#ifdef __cplusplus
-}
 #endif
-
-#endif /* FONTS_H */
-
-/**
-  * @}
-  */
-
-/**
-  * @}
-  */
-
-/**
-  * @}
-  */
-
-/**
-  * @}
-  */
-
-/************************ (C) COPYRIGHT STMicroelectronics *****END OF FILE****/

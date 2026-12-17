@@ -1,5 +1,5 @@
 /* Pod graphics: anti-aliased drawing into a frame in the Pod's RAM, sent to the screen with
- * one system call. Lettering is a built-in vector stroke font. */
+ * one system call. Lettering is Inter (SIL OFL), stored as distance fields. */
 #ifndef KYRON_PG_H
 #define KYRON_PG_H
 
@@ -12,6 +12,17 @@
 #define PG_H 432
 #define PG_RGB(r, g, b) ((uint16_t)((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3)))
 #define PG_WHITE 0xFFFFU
+
+/* The shared palette. Flat colours: use the same value top and bottom. */
+#define PG_BLACK  PG_RGB(0, 0, 0)
+#define PG_CARD   PG_RGB(24, 24, 24)    /* panels; neutral in RGB565 */
+#define PG_RAISED PG_RGB(58, 58, 60)    /* keys and buttons on a panel */
+#define PG_GREY   PG_RGB(142, 142, 147) /* secondary text */
+#define PG_BLUE   PG_RGB(10, 132, 255)
+#define PG_GREEN  PG_RGB(48, 209, 88)
+#define PG_ORANGE PG_RGB(255, 159, 10)
+#define PG_RED    PG_RGB(255, 69, 58)
+#define PG_YELLOW PG_RGB(255, 214, 10)
 
 typedef struct {
     bool down;    /* finger on the screen */

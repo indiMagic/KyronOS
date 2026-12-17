@@ -17,8 +17,7 @@ add_executable(kyronos
     ../../kernel/os/os_freertos.c
     ../../services/kgate/kgate.c
     ../../services/graphics/graphics.c
-    ../../services/graphics/font/font16.c
-    ../../services/graphics/font/font24.c
+    ../../services/graphics/font/inter.c
     ../../services/home/home.c
     src/display.c
     src/console.c

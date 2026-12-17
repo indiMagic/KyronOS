@@ -1,6 +1,6 @@
 /* Host test: drawing stays inside the clip rectangle and the screen.
  * gcc -std=c11 -Iinclude -Iservices/graphics tests/test_graphics.c services/graphics/graphics.c
- *     services/graphics/font/font16.c services/graphics/font/font24.c -o test && ./test */
+ *     services/graphics/font/inter.c -o test && ./test */
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>

@@ -3,75 +3,193 @@
 #include <string.h>
 
 #define COLUMNS 4
-#define ROWS 3
 #define ICON KPOD_ICON_SIDE
+#define ICON_RADIUS 23
 #define BUTTON_W 120
 
-#define BACKGROUND GFX_RGB(16, 24, 40)
-#define BAR        GFX_RGB(32, 48, 80)
-#define WHITE      GFX_RGB(255, 255, 255)
-#define GREY       GFX_RGB(150, 160, 180)
+#define GRID_TOP 58
+#define ROW_HEIGHT 168
+#define MESSAGE_Y 398
+#define DOTS_Y 446
+
+#define SLOP 14        /* a touch that moves less than this is a tap */
+#define TURN 160       /* dragged this far, the page turns */
+#define FLICK_SPEED 8  /* or moved this many pixels per 16 ms when lifted */
+
+#define PAPER GFX_RGB(236, 236, 240) /* Home background */
+#define INK   GFX_RGB(24, 24, 24)
+#define GREY  GFX_RGB(110, 110, 116)
+#define FAINT GFX_RGB(190, 190, 196)
+#define WHITE GFX_RGB(255, 255, 255)
+#define BAR   GFX_RGB(24, 24, 24)
+#define LINK  GFX_RGB(10, 132, 255)
+
+static const char *const *pod_names;
+static const uint16_t *const *pod_icons;
+static int pod_count, page;
+static const char *note;
+
+static struct {
+    bool down, dragging, ignore;
+    int start_x, start_y, last_x, speed;
+    uint32_t last_ms;
+} finger;
+
+static int scroll; /* pixels the pages are moved left of page 0 */
+static bool changed;
+
+static int screen_width(void)
+{
+    int width, height;
+    gfx_size(&width, &height);
+    return width;
+}
+
+static int pages(void)
+{
+    return pod_count > 0 ? (pod_count + HOME_PER_PAGE - 1) / HOME_PER_PAGE : 1;
+}
 
 static void centred(int cx, int y, const char *text, uint16_t color, int large)
 {
     int len = (int)strlen(text);
-    gfx_text(gfx_screen(), cx - gfx_text_width(len, large) / 2, y, text, len, color, large);
+    gfx_text(gfx_screen(), cx - gfx_text_width(text, len, large) / 2, y, text, len, color, large);
 }
 
-static gfx_rect_t cell(int index)
+/* Top left corner of an icon when its page is the one on screen. */
+static void icon_at(int slot, int *x, int *y)
 {
-    int width, height;
-    gfx_size(&width, &height);
-    gfx_rect_t r;
-    r.w = width / COLUMNS;
-    r.h = (height - HOME_BAR_HEIGHT - 40) / ROWS;
-    r.x = (index % COLUMNS) * r.w;
-    r.y = HOME_BAR_HEIGHT + (index / COLUMNS) * r.h;
-    return r;
+    int cell = screen_width() / COLUMNS;
+    *x = (slot % COLUMNS) * cell + (cell - ICON) / 2;
+    *y = GRID_TOP + (slot / COLUMNS) * ROW_HEIGHT;
 }
 
-static void bar(const char *title)
+void home_set_pods(const char *const *names, const uint16_t *const *icons, int count)
 {
-    gfx_rect_t screen = gfx_screen();
-    gfx_fill(screen, (gfx_rect_t){0, 0, screen.w, HOME_BAR_HEIGHT}, BAR);
-    gfx_text(screen, 16, 12, title, (int)strlen(title), WHITE, 1);
+    pod_names = names;
+    pod_icons = icons;
+    pod_count = count > HOME_MAX_ICONS ? HOME_MAX_ICONS : count;
+    page = page < pages() ? page : pages() - 1;
+    scroll = page * screen_width();
+    changed = true;
 }
 
-void home_draw(const char *const names[HOME_MAX_ICONS],
-               const uint16_t *const icons[HOME_MAX_ICONS], const char *message)
+void home_open(const char *message)
 {
-    gfx_rect_t screen = gfx_screen();
-    int shown = 0;
+    note = message;
+    memset(&finger, 0, sizeof finger);
+    finger.ignore = true;
+    scroll = page * screen_width();
+    changed = true;
+}
 
-    gfx_fill(screen, screen, BACKGROUND);
-    bar("KyronOS");
-    for (int i = 0; i < HOME_MAX_ICONS; i++) {
-        if (names[i] == NULL) {
-            continue;
+int home_page(void) { return page; }
+
+static int tapped(int x, int y)
+{
+    for (int slot = 0; slot < HOME_PER_PAGE; slot++) {
+        int index = page * HOME_PER_PAGE + slot, ix, iy;
+        if (index >= pod_count) {
+            break;
         }
-        shown++;
-        gfx_rect_t c = cell(i);
-        gfx_rect_t icon = {c.x + (c.w - ICON) / 2, c.y + 6, ICON, ICON};
-        gfx_image(icon.x, icon.y, ICON, ICON, icons[i]);
-        centred(c.x + c.w / 2, icon.y + ICON + 4, names[i], WHITE, 0);
-    }
-    if (shown == 0) {
-        centred(screen.w / 2, screen.h / 2, "No Pods stored", GREY, 1);
-    }
-    if (message != NULL) {
-        centred(screen.w / 2, screen.h - 36, message, WHITE, 0);
-    }
-}
-
-int home_hit_icon(int x, int y)
-{
-    for (int i = 0; i < HOME_MAX_ICONS; i++) {
-        gfx_rect_t c = cell(i);
-        if (x >= c.x && x < c.x + c.w && y >= c.y && y < c.y + c.h) {
-            return i;
+        icon_at(slot, &ix, &iy);
+        if (x >= ix - 24 && x < ix + ICON + 24 && y >= iy - 12 && y < iy + ICON + 36) {
+            return index;
         }
     }
     return -1;
+}
+
+int home_input(bool down, int x, int y, uint32_t now_ms)
+{
+    const int width = screen_width();
+    int launch = -1;
+
+    if (finger.ignore) {
+        finger.ignore = down;
+        down = false;
+    }
+    if (down && !finger.down) {
+        finger.down = true;
+        finger.dragging = false;
+        finger.start_x = finger.last_x = x;
+        finger.start_y = y;
+        finger.speed = 0;
+        finger.last_ms = now_ms;
+        /* Catching a moving page holds it where it is. */
+        finger.start_x += scroll - page * width;
+        finger.dragging = scroll != page * width;
+    } else if (down) {
+        uint32_t ms = now_ms - finger.last_ms;
+        if (ms > 0) {
+            finger.speed = (x - finger.last_x) * 16 / (int)ms;
+            finger.last_x = x;
+            finger.last_ms = now_ms;
+        }
+        int moved = x - finger.start_x;
+        finger.dragging = finger.dragging || moved > SLOP || moved < -SLOP;
+        if (finger.dragging) {
+            int target = page * width - moved, end = (pages() - 1) * width;
+            /* Past either end the pages follow at a third of the speed. */
+            target = target < 0 ? target / 3 : target > end ? end + (target - end) / 3 : target;
+            changed = changed || target != scroll;
+            scroll = target;
+        }
+    } else if (finger.down) {
+        finger.down = false;
+        if (!finger.dragging) {
+            launch = tapped(finger.last_x, finger.start_y);
+        } else {
+            int moved = scroll - page * width;
+            if ((moved > TURN || finger.speed < -FLICK_SPEED) && moved > 0 && page < pages() - 1) {
+                page++;
+            } else if ((moved < -TURN || finger.speed > FLICK_SPEED) && moved < 0 && page > 0) {
+                page--;
+            }
+        }
+    }
+    if (!finger.down && scroll != page * width) {
+        int left = page * width - scroll;
+        int step = left * 2 / 5;
+        scroll += step != 0 ? step : left;
+        changed = true;
+    }
+    return launch;
+}
+
+bool home_draw(void)
+{
+    if (!changed) {
+        return false;
+    }
+    changed = false;
+
+    const gfx_rect_t screen = gfx_screen();
+    gfx_fill(screen, screen, PAPER);
+    gfx_text(screen, 20, 12, "KyronOS", 7, INK, 0);
+    for (int i = 0; i < pod_count; i++) {
+        int x, y;
+        icon_at(i % HOME_PER_PAGE, &x, &y);
+        x += (i / HOME_PER_PAGE) * screen.w - scroll;
+        if (x + ICON + 60 <= 0 || x - 60 >= screen.w) {
+            continue;
+        }
+        gfx_image_rounded(x, y, ICON, ICON, ICON_RADIUS, pod_icons[i]);
+        centred(x + ICON / 2, y + ICON + 10, pod_names[i], INK, 0);
+    }
+    if (pod_count == 0) {
+        centred(screen.w / 2, screen.h / 2, "No Pods stored", GREY, 1);
+    }
+    if (note != NULL) {
+        centred(screen.w / 2, MESSAGE_Y, note, GREY, 0);
+    }
+    for (int i = 0; pages() > 1 && i < pages(); i++) {
+        int x = screen.w / 2 + (2 * i - (pages() - 1)) * 10;
+        uint16_t color = i == page ? INK : FAINT;
+        gfx_fill(screen, (gfx_rect_t){x - 3, DOTS_Y, 6, 8}, color);
+        gfx_fill(screen, (gfx_rect_t){x - 4, DOTS_Y + 1, 8, 6}, color);
+    }
+    return true;
 }
 
 void home_draw_pod_frame(const char *name)
@@ -79,17 +197,14 @@ void home_draw_pod_frame(const char *name)
     gfx_rect_t screen = gfx_screen();
 
     gfx_fill(screen, home_pod_area(), 0);
-    bar(name);
-    gfx_fill(screen, (gfx_rect_t){screen.w - BUTTON_W, 4, BUTTON_W - 8, HOME_BAR_HEIGHT - 8},
-             GFX_RGB(190, 60, 60));
-    centred(screen.w - BUTTON_W / 2 - 4, 12, "HOME", WHITE, 1);
+    gfx_fill(screen, (gfx_rect_t){0, 0, screen.w, HOME_BAR_HEIGHT}, BAR);
+    centred(screen.w / 2, 11, name, WHITE, 1);
+    gfx_text(screen, screen.w - 92, 11, "Home", 4, LINK, 1);
 }
 
 bool home_hit_button(int x, int y)
 {
-    int width, height;
-    gfx_size(&width, &height);
-    return x >= width - BUTTON_W && y < HOME_BAR_HEIGHT;
+    return x >= screen_width() - BUTTON_W && y < HOME_BAR_HEIGHT;
 }
 
 gfx_rect_t home_pod_area(void)

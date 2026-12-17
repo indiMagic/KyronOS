@@ -79,40 +79,38 @@ static void draw(void)
 {
     char text[32];
 
-    pg_background(PG_RGB(4, 4, 18), PG_RGB(26, 12, 52));
+    pg_background(PG_BLACK, PG_BLACK);
     for (int i = 0; i < DUST; i++) {
-        pg_rect((int)dust[i].x, (int)dust[i].y, 2, 2 + (int)dust[i].v, PG_RGB(150, 160, 210));
+        pg_rect((int)dust[i].x, (int)dust[i].y, 2, 2 + (int)dust[i].v, PG_GREY);
     }
     for (int i = 0; i < ROCKS; i++) {
         float x = rocks[i].x, y = rocks[i].y, r = rocks[i].r;
-        pg_circle(x, y, r, PG_RGB(120, 92, 100), 255);
-        pg_circle(x - r * 0.2f, y - r * 0.2f, r * 0.68f, PG_RGB(158, 124, 126), 255);
-        pg_circle(x + r * 0.3f, y + r * 0.25f, r * 0.22f, PG_RGB(90, 68, 80), 255);
-        pg_circle(x - r * 0.35f, y - r * 0.1f, r * 0.16f, PG_RGB(100, 76, 88), 255);
+        pg_circle(x, y, r, PG_RGB(124, 116, 108), 255);
+        pg_circle(x - r * 0.2f, y - r * 0.2f, r * 0.68f, PG_RGB(152, 143, 133), 255);
+        pg_circle(x + r * 0.3f, y + r * 0.25f, r * 0.22f, PG_RGB(92, 85, 80), 255);
+        pg_circle(x - r * 0.35f, y - r * 0.1f, r * 0.16f, PG_RGB(92, 85, 80), 255);
     }
-    pg_glow(star.x, star.y, 40.0f, PG_RGB(255, 210, 60), 190);
     for (int i = 0; i < 5; i++) {
         float a = (float)i * 1.2566371f;
         pg_line(star.x, star.y, star.x + sinf(a) * 16.0f, star.y - cosf(a) * 16.0f, 7.0f,
-                PG_RGB(255, 235, 130));
+                PG_YELLOW);
     }
     float flame = 14.0f + (float)(ticks % 6);
-    pg_glow(ship, SHIP_Y + 24.0f, flame + 12.0f, PG_RGB(255, 130, 40), 210);
-    pg_line(ship, SHIP_Y + 14.0f, ship, SHIP_Y + 14.0f + flame, 8.0f, PG_RGB(255, 190, 80));
-    pg_line(ship, SHIP_Y - 22.0f, ship - 22.0f, SHIP_Y + 16.0f, 10.0f, PG_RGB(80, 220, 255));
-    pg_line(ship, SHIP_Y - 22.0f, ship + 22.0f, SHIP_Y + 16.0f, 10.0f, PG_RGB(80, 220, 255));
-    pg_line(ship - 22.0f, SHIP_Y + 16.0f, ship + 22.0f, SHIP_Y + 16.0f, 10.0f, PG_RGB(40, 150, 220));
-    pg_circle(ship, SHIP_Y + 1.0f, 9.0f, PG_RGB(230, 250, 255), 255);
+    pg_line(ship, SHIP_Y + 14.0f, ship, SHIP_Y + 14.0f + flame, 8.0f, PG_ORANGE);
+    pg_line(ship, SHIP_Y - 22.0f, ship - 22.0f, SHIP_Y + 16.0f, 10.0f, PG_WHITE);
+    pg_line(ship, SHIP_Y - 22.0f, ship + 22.0f, SHIP_Y + 16.0f, 10.0f, PG_WHITE);
+    pg_line(ship - 22.0f, SHIP_Y + 16.0f, ship + 22.0f, SHIP_Y + 16.0f, 10.0f, PG_GREY );
+    pg_circle(ship, SHIP_Y + 1.0f, 9.0f, PG_WHITE, 255);
 
-    snprintf(text, sizeof text, "SCORE %d", score);
+    snprintf(text, sizeof text, "Score %d", score);
     pg_text(16, 14, 22, PG_WHITE, text);
-    snprintf(text, sizeof text, "BEST %d", best);
-    pg_text(PG_W - 16 - pg_text_width(22, text), 14, 22, PG_RGB(190, 170, 255), text);
+    snprintf(text, sizeof text, "Best %d", best);
+    pg_text(PG_W - 16 - pg_text_width(22, text), 14, 22, PG_GREY, text);
     if (!alive || !started) {
-        pg_round(180, 140, 440, 160, 24, PG_RGB(54, 34, 96), PG_RGB(24, 14, 52), 235);
-        pg_text_centred(400, 166, 40, PG_WHITE, alive ? "STAR DODGE" : "GAME OVER");
-        pg_text_centred(400, 230, 18, PG_RGB(200, 190, 250), "SLIDE TO STEER");
-        pg_text_centred(400, 262, 16, PG_RGB(150, 140, 200), alive ? "TAP TO START" : "TAP TO PLAY AGAIN");
+        pg_round(180, 140, 440, 160, 24, PG_CARD, PG_CARD, 235);
+        pg_text_centred(400, 166, 40, PG_WHITE, alive ? "Star Dodge" : "Game Over");
+        pg_text_centred(400, 230, 18, PG_GREY, "Slide to steer");
+        pg_text_centred(400, 262, 16, PG_GREY, alive ? "Tap to start" : "Tap to play again");
     }
     pg_show();
 }

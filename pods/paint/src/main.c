@@ -6,8 +6,8 @@
 #define SIZES 3
 
 static const uint16_t palette[COLORS] = {
-    PG_RGB(30, 30, 40),   PG_RGB(230, 50, 70),  PG_RGB(250, 140, 30), PG_RGB(250, 210, 40),
-    PG_RGB(40, 180, 90),  PG_RGB(40, 140, 230), PG_RGB(140, 80, 220), PG_RGB(250, 248, 242),
+    PG_BLACK,   PG_RED,  PG_ORANGE, PG_YELLOW,
+    PG_GREEN,  PG_BLUE, PG_RGB(175, 82, 222), PG_WHITE,
 };
 static const float sizes[SIZES] = {6.0f, 14.0f, 30.0f};
 static int color = 5, size = 1;
@@ -17,7 +17,7 @@ static int swatch_y(int i) { return 28 + (i / 2) * 44; }
 
 static void panel(void)
 {
-    pg_round(0, 0, PANEL, PG_H, 0, PG_RGB(48, 52, 74), PG_RGB(28, 30, 46), 255);
+    pg_round(0, 0, PANEL, PG_H, 0, PG_CARD, PG_CARD, 255);
     for (int i = 0; i < COLORS; i++) {
         if (i == color) {
             pg_circle((float)swatch_x(i), (float)swatch_y(i), 21.0f, PG_WHITE, 255);
@@ -27,19 +27,19 @@ static void panel(void)
     for (int i = 0; i < SIZES; i++) {
         int y = 224 + i * 44;
         if (i == size) {
-            pg_round(10, y - 20, 76, 40, 12, PG_RGB(100, 110, 160), PG_RGB(80, 88, 130), 255);
+            pg_round(10, y - 20, 76, 40, 12, PG_RAISED, PG_RAISED, 255);
         }
         pg_circle(48.0f, (float)y, sizes[i] / 2.0f + 1.0f, PG_WHITE, 255);
     }
-    pg_round(10, 372, 76, 46, 14, PG_RGB(240, 90, 100), PG_RGB(190, 40, 60), 255);
-    pg_text_centred(48, 387, 16, PG_WHITE, "CLEAR");
+    pg_round(10, 372, 76, 46, 14, PG_RED, PG_RED, 255);
+    pg_text_centred(48, 387, 16, PG_WHITE, "Clear");
     pg_show_rect(0, 0, PANEL, PG_H);
 }
 
 static void canvas(void)
 {
     pg_rect(PANEL, 0, PG_W - PANEL, PG_H, palette[COLORS - 1]);
-    pg_text_centred((PG_W + PANEL) / 2, 204, 26, PG_RGB(190, 188, 182), "DRAW HERE");
+    pg_text_centred((PG_W + PANEL) / 2, 204, 26, PG_GREY, "Draw here");
     pg_show_rect(PANEL, 0, PG_W - PANEL, PG_H);
 }
 
