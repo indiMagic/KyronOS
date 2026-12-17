@@ -1,0 +1,82 @@
+# KyronOS — instructions for Claude
+
+KyronOS is a lightweight operating system for microcontrollers. Hardware drivers live in the firmware (internal flash) and are switched on or off at boot by `kyron.cfg` on external flash. Apps ("Pods") are installed on external flash, shown as icons on a home screen, and run one at a time in a sandbox.
+
+The full specification is `docs/KyronOS_SRS.pdf` (KY-SRS-001 v2.0). Requirement IDs such as `CFG-04` refer to it. When a task names an ID, read that section first.
+
+## Architecture rules (never break these)
+
+1. **Three layers: port -> kernel -> user programs.**
+   - `ports/<board>/` holds ALL hardware-specific code: drivers, pin map, CPU hooks, linker files, vendor SDK use.
+   - `kernel/` and `services/` are identical for every board. They must not include vendor headers (`stm32h7xx*.h`, `esp_*.h`, `driver/*.h`) or touch registers. They call only the driver interface in `include/kyron/`.
+   - Pods talk only to the kernel through KGate.
+2. **The kernel is built on FreeRTOS** through a thin OS abstraction in `kernel/os/`. On ESP32-S3 this is ESP-IDF's FreeRTOS (Wi-Fi/BLE need it).
+3. **The driver interface and the KGate API are versioned and append-only.** Never change or remove an existing function. Add new ones at the end and bump the minor version.
+4. **Disabled drivers use zero RAM.** A driver allocates buffers, tasks and DMA only in its start function, never statically.
+5. **Pin ownership goes through the pin manager.** No driver configures a pin it was not granted.
+6. **Core drivers** (external flash, display, touch) always start before `kyron.cfg` is read and can never be disabled.
+7. **Only the Settings Pod writes `kyron.cfg`.** Writes go to the second copy and then switch over (two copies plus checksum).
+8. **No fixed addresses in the kernel.** Framebuffers, Pod slots and heaps come from the port's memory map.
+
+## Boards
+
+| | STM32H747I-DISCO | Waveshare ESP32-S3-Touch-LCD-4.3 |
+|---|---|---|
+| Port folder | `ports/stm32h747-disco/` | `ports/esp32s3-lcd43/` |
+| CPU | Cortex-M7 (+ Cortex-M4, halted until released) | Xtensa LX7 dual-core |
+| External RAM | 32 MB SDRAM via FMC | 8 MB PSRAM |
+| External flash | 2 x 512 Mbit QSPI NOR | shared 16 MB chip, LittleFS partition |
+| Display | MIPI DSI module MB1166: NT35510 (rev A09) or OTM8009A | 800x480 RGB, ST7262 |
+| Touch | on the LCD module (I2C) | GT911 (I2C) |
+| Pod isolation | MPU (native Pods) and WAMR | WAMR (WebAssembly) only |
+| Build | CMake + arm-none-eabi-gcc | ESP-IDF v5.x (`idf.py`) |
+
+## Known pitfalls
+
+- **STM32 SDRAM is execute-never in the default Cortex-M7 memory map.** A native Pod slot in SDRAM needs an MPU region that allows execution (POD-06).
+- **STM32 D-cache:** every DMA buffer is either non-cacheable or explicitly cleaned or invalidated (GFX-06). Most "random pixel" bugs come from this.
+- **STM32 display:** support both NT35510 and OTM8009A. Select by `kyron.cfg` (`panel = auto`) or detect at boot (DRV-02).
+- **ESP32-S3 display:** use the RGB driver's bounce-buffer mode with buffers in internal SRAM (GFX-04). Flash writes can make the display drift, so show a static progress screen during installs, updates and config saves (GFX-05).
+- **ESP32-S3 PSRAM bandwidth** is shared between the CPU and display DMA. Keep heavy copying out of the frame loop.
+
+## How to work
+
+1. **Plan first.** For anything bigger than a small fix, propose a short plan listing the files and requirement IDs before writing code. Wait for approval.
+2. **One requirement group per task**, e.g. "CFG-01 to CFG-06". Do not implement unrelated features.
+3. **Test kernel code on the PC first** (`tests/`, host build), then on both boards.
+4. **Every change to `kernel/` or `services/` must still build for both ports.**
+5. **Commit messages start with the requirement IDs**, e.g. `CFG-04: two-copy config storage`.
+6. **You cannot see the hardware.** Ask for UART logs, screen descriptions or photos when behaviour on a board matters, and add clear log lines to help with that.
+7. **Prefer small, readable C (C11).** Use no dynamic allocation in interrupt handlers. Every public function in `include/kyron/` gets a one-line comment.
+8. **Do not add third-party libraries** beyond FreeRTOS, WAMR and LittleFS without asking.
+
+## Repository layout
+
+```
+kernel/            identical core (no vendor headers)
+services/          home, import, settings, graphics, storage, kgate
+include/kyron/     driver interface + KGate API
+ports/<board>/     drivers, pin map, CPU hooks, build files
+drivers-shared/    reusable chip drivers (gt911, w25q, ...)
+third_party/       FreeRTOS, WAMR, LittleFS
+sdk/               Pod SDK and templates
+pods/              example Pods
+tools/             kpod-pack, kpod-sign, kpod-push, cfgcheck (Python)
+tests/             host unit tests, conformance tests
+config/            default kyron.cfg per board
+docs/              KyronOS_SRS.pdf
+```
+
+## Commands
+
+Fill these in as the build is created and keep them up to date:
+
+- STM32 build: _TBD (CMake preset for `ports/stm32h747-disco`)_
+- STM32 flash: _TBD (STM32CubeProgrammer CLI over ST-LINK)_
+- ESP32-S3 build, flash and monitor: _TBD (`idf.py` in `ports/esp32s3-lcd43`)_
+- Host tests: _TBD_
+- Pack and push a Pod: _TBD (`tools/kpod-pack`, `tools/kpod-push`)_
+
+## Current milestone
+
+M0 — toolchains: blink and UART log from VS Code on both boards. Update this line as milestones complete (SRS section 9.4).
