@@ -1,4 +1,4 @@
-/* Pod graphics: anti-aliased drawing into a frame in the Pod's RAM, sent to the screen with
+/* Pod graphics: anti-aliased drawing into the Pod's frame in SDRAM, sent to the screen with
  * one system call. Lettering is Inter (SIL OFL), stored as distance fields. */
 #ifndef KYRON_PG_H
 #define KYRON_PG_H
