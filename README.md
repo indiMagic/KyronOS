@@ -18,6 +18,13 @@ In VS Code, Terminal > Run Task:
 
 Without touching the screen, send `tap X Y` over the serial port.
 
+## Start at power-up
+
+`ports/stm32h747-disco/flash.ps1` (after building) writes KyronOS into the last 256 KB of internal
+flash, `0x081C0000`, and points the Cortex-M7 boot address there. The firmware that was on the board
+is not overwritten but its Cortex-M7 part no longer starts; the Cortex-M4 still runs its own part.
+`flash.ps1 -Undo` points the boot address back. Loading into RAM keeps working either way.
+
 ## Pods
 
 Each Pod in `pods/<name>` has a 96x96 `icon.png`, its own place in QSPI flash, and its own stack

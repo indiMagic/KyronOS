@@ -18,7 +18,7 @@ int main(void)
 
     board_log(" ");
     board_log("KyronOS - STM32H747I-DISCO - built %s %s", __DATE__, __TIME__);
-    board_log("Running from RAM; flash is not modified");
+    board_log("Running from RAM");
     board_log("CPU %lu MHz%s", (unsigned long)(HAL_RCC_GetSysClockFreq() / 1000000U),
               pll_ok ? "" : " (WARNING: PLL setup failed)");
 

@@ -73,6 +73,7 @@ Fill these in as the build is created and keep them up to date:
 
 - STM32 build (in `ports/stm32h747-disco`): `cmake --preset debug`, then `cmake --build --preset debug`
 - STM32 load and run from RAM: `ports/stm32h747-disco/run-ram.ps1`; serial log: `monitor.ps1`. Do not write flash or option bytes without asking: the board has existing firmware in both banks.
+- STM32 start at power-up: `ports/stm32h747-disco/flash.ps1` writes KyronOS to `0x081C0000` and sets BOOT_CM7_ADD0 there (`-Undo` restores `0x08000000`).
 - ESP32-S3 build, flash and monitor: _TBD (`idf.py` in `ports/esp32s3-lcd43`)_
 - Host tests: `python -m unittest discover tests`, and compile and run `tests/test_pod_image.c` and `tests/test_graphics.c` (commands at the top of each file)
 - Build and install Pods into QSPI flash: `ports/stm32h747-disco/install-pod.ps1 [-Pods hello]`. It only writes places that are blank or already hold a Pod.
