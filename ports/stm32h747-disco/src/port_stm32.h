@@ -4,7 +4,9 @@
 
 #include <stdbool.h>
 
-bool port_sdram_init(void); /* starts the 32 MB SDRAM and checks the Pod slot */
+bool port_sdram_init(void); /* starts the 32 MB SDRAM and checks the Pod RAM */
+bool port_flash_init(void); /* maps the QSPI flash for reading and execution */
+void port_set_flash(bool ok);
 void port_sandbox_init(void);
 bool port_display_init(void);
 bool port_touch_init(void);

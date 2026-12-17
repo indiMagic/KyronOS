@@ -9,7 +9,7 @@
 void port_log(const char *line);
 /* Toggles the "system alive" indicator. */
 void port_heartbeat(void);
-/* Returns the memory that native Pods run in. */
+/* Returns the RAM area a running Pod gets for its stack, variables and heap. */
 void port_pod_memory(uint8_t **base, uint32_t *size);
 /* Returns the KPOD_ARCH_* value this CPU runs. */
 uint16_t port_pod_arch(void);
@@ -26,7 +26,10 @@ bool port_touch(uint16_t *x, uint16_t *y);
 int port_console_getc(void);
 /* Number of places a Pod image can be stored. */
 uint32_t port_pod_store_count(void);
-/* Returns stored Pod image number index and the room it has. */
+/* Returns Pod flash place number index, readable and executable there, and its size. */
 uint8_t *port_pod_store(uint32_t index, uint32_t *size);
+/* Lets the Pod task run code (read only) from one flash place and use at least ram_size bytes
+ * of the Pod RAM; returns how many bytes it can use. code NULL removes all Pod access. */
+uint32_t port_pod_protect(const void *code, uint32_t code_size, uint32_t ram_size);
 
 #endif

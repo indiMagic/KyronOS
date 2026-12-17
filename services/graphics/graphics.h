@@ -16,6 +16,8 @@ gfx_rect_t gfx_screen(void);
 void gfx_fill(gfx_rect_t clip, gfx_rect_t rect, uint16_t color);
 /* Draws len characters with transparent background; large selects the 24-pixel font. */
 void gfx_text(gfx_rect_t clip, int x, int y, const char *text, int len, uint16_t color, int large);
+/* Copies a w by h RGB565 image to (x, y), clipped to the screen. */
+void gfx_image(int x, int y, int w, int h, const uint16_t *pixels);
 int gfx_text_width(int len, int large);
 /* Shows what has been drawn since the last call, if anything. */
 void gfx_present(void);

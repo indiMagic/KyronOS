@@ -22,6 +22,10 @@ add_executable(kyronos
     ../../services/home/home.c
     src/display.c
     src/console.c
+    src/flash.c
+    vendor/bsp/STM32H747I-DISCO/stm32h747i_discovery_qspi.c
+    vendor/bsp/Components/mt25tl01g/mt25tl01g.c
+    vendor/hal/src/stm32h7xx_hal_qspi.c
     vendor/bsp/STM32H747I-DISCO/stm32h747i_discovery_lcd.c
     vendor/bsp/STM32H747I-DISCO/stm32h747i_discovery_ts.c
     vendor/bsp/STM32H747I-DISCO/stm32h747i_discovery_bus.c
@@ -78,6 +82,7 @@ target_include_directories(kyronos SYSTEM PRIVATE
     vendor/hal/inc
     vendor/bsp/STM32H747I-DISCO
     vendor/bsp/Components/Common
+    vendor/bsp/Components/mt25tl01g
     vendor/bsp/Components/is42s32800j
 )
 target_compile_definitions(kyronos PRIVATE STM32H747xx CORE_CM7 USE_HAL_DRIVER)

@@ -42,6 +42,17 @@ void gfx_fill(gfx_rect_t clip, gfx_rect_t rect, uint16_t color)
     dirty = true;
 }
 
+void gfx_image(int x, int y, int w, int h, const uint16_t *pixels)
+{
+    const gfx_rect_t screen = gfx_screen();
+
+    for (int row = 0; row < h; row++) {
+        for (int col = 0; col < w; col++) {
+            gfx_fill(screen, (gfx_rect_t){x + col, y + row, 1, 1}, pixels[row * w + col]);
+        }
+    }
+}
+
 int gfx_text_width(int len, int large)
 {
     return len * (large ? Font24.Width : Font16.Width);

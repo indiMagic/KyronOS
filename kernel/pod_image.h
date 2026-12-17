@@ -7,9 +7,17 @@
 
 #include "kyron/pod.h"
 
-/* Returns NULL if the image in the slot may run, else the reason it may not.
- * image points at the image's contents; slot_addr is the address the Pod sees. */
-const char *kpod_check(const uint8_t *image, uint32_t slot_addr, uint32_t slot_size, uint16_t arch);
+typedef struct {
+    uint32_t flash_addr; /* where the image is, and must have been linked for */
+    uint32_t flash_size; /* room in that place */
+    uint32_t ram_addr;   /* Pod RAM area */
+    uint32_t ram_size;
+    uint16_t arch;
+} kpod_limits_t;
+
+/* Returns NULL if the image may run, else the reason it may not. image points at its
+ * contents, which on the device is the same as limits->flash_addr. */
+const char *kpod_check(const uint8_t *image, const kpod_limits_t *limits);
 
 /* True if [ptr, ptr + len) lies inside [base, base + size) (GATE-04). */
 bool kpod_range_ok(uint32_t ptr, uint32_t len, uint32_t base, uint32_t size);

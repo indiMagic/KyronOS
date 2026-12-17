@@ -75,8 +75,8 @@ Fill these in as the build is created and keep them up to date:
 - STM32 load and run from RAM: `ports/stm32h747-disco/run-ram.ps1`; serial log: `monitor.ps1`. Do not write flash or option bytes without asking: the board has existing firmware in both banks.
 - ESP32-S3 build, flash and monitor: _TBD (`idf.py` in `ports/esp32s3-lcd43`)_
 - Host tests: `python -m unittest discover tests`, and compile and run `tests/test_pod_image.c` and `tests/test_graphics.c` (commands at the top of each file)
-- Build a Pod (in `pods/hello`): `cmake --preset release`, then `cmake --build --preset release` (writes `build/hello.kpod`). Push to a running board: `ports/stm32h747-disco/push-pod.ps1 -Pod hello`.
+- Build and install Pods into QSPI flash: `ports/stm32h747-disco/install-pod.ps1 [-Pods hello]`. It only writes places that are blank or already hold a Pod.
 
 ## Current milestone
 
-STM32 only for now (no ESP32-S3 work). Kernel, SDRAM, display, touch, Home and sandboxed native Pods run from RAM. Next: QSPI storage (needs the user's OK and a backup before any write), then kyron.cfg. Update this line as milestones complete (SRS section 9.4).
+STM32 only for now (no ESP32-S3 work). Kernel, SDRAM, display, touch, Home work from RAM. Pods execute from QSPI flash; a full QSPI backup is beside the repo. Next: LittleFS, then kyron.cfg. Update this line as milestones complete (SRS section 9.4).

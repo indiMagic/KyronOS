@@ -5,12 +5,15 @@
 #include <stdbool.h>
 
 #include "graphics.h"
+#include "kyron/pod.h"
 
 #define HOME_MAX_ICONS 8
 #define HOME_BAR_HEIGHT 48
 
-/* Draws Home; names[i] is NULL for an empty place. message may be NULL. */
-void home_draw(const char *const names[HOME_MAX_ICONS], const char *message);
+/* Draws Home; names[i] is NULL for an empty place, icons[i] is that Pod's KPOD_ICON_SIDE
+ * square RGB565 icon. message may be NULL. */
+void home_draw(const char *const names[HOME_MAX_ICONS],
+               const uint16_t *const icons[HOME_MAX_ICONS], const char *message);
 /* Returns the icon at (x, y), or -1. */
 int home_hit_icon(int x, int y);
 /* Draws the bar over a running Pod and clears its area. */

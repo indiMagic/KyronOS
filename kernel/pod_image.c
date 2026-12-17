@@ -23,7 +23,7 @@ bool kpod_range_ok(uint32_t ptr, uint32_t len, uint32_t base, uint32_t size)
     return ptr >= base && len <= size && ptr - base <= size - len;
 }
 
-const char *kpod_check(const uint8_t *image, uint32_t slot_addr, uint32_t slot_size, uint16_t arch)
+const char *kpod_check(const uint8_t *image, const kpod_limits_t *limits)
 {
     kpod_header_t h;
     memcpy(&h, image, sizeof h);
@@ -31,24 +31,31 @@ const char *kpod_check(const uint8_t *image, uint32_t slot_addr, uint32_t slot_s
     if (h.magic != KPOD_MAGIC || h.header_version != KPOD_HEADER_VERSION) {
         return "not a Pod image";
     }
-    if (h.arch != arch) {
+    if (h.arch != limits->arch) {
         return "built for another CPU";
     }
     if (h.api_major != KG_API_MAJOR || h.api_minor > KG_API_MINOR) {
         return "needs another KGate version";
     }
-    if (h.load_addr != slot_addr) {
-        return "linked for another address";
+    if (h.flash_addr != limits->flash_addr) {
+        return "linked for another flash address";
     }
-    if (h.image_size < sizeof h || h.mem_size < h.image_size || h.mem_size > slot_size) {
-        return "does not fit the Pod slot";
+    if (h.image_size < sizeof h || h.image_size > limits->flash_size) {
+        return "does not fit its flash place";
     }
-    if (h.stack_size < MIN_STACK || h.stack_size > h.mem_size - h.image_size ||
-        h.stack_top != h.load_addr + h.mem_size || (h.stack_top & 7U) != 0) {
-        return "bad stack";
+    if (h.ram_addr != limits->ram_addr || h.ram_size > limits->ram_size) {
+        return "does not fit the Pod RAM";
+    }
+    if (h.stack_size < MIN_STACK || (h.stack_size & 7U) != 0 || h.stack_size > h.ram_size ||
+        h.heap_size > h.ram_size - h.stack_size) {
+        return "bad stack or heap size";
+    }
+    if (!kpod_range_ok(h.icon_offset, KPOD_ICON_BYTES, sizeof h, h.image_size - sizeof h) ||
+        (h.icon_offset & 1U) != 0) {
+        return "bad icon";
     }
     if ((h.entry & 1U) == 0 ||
-        !kpod_range_ok(h.entry & ~1U, 2, h.load_addr + sizeof h, h.image_size - sizeof h)) {
+        !kpod_range_ok(h.entry & ~1U, 2, h.flash_addr + sizeof h, h.image_size - sizeof h)) {
         return "bad entry point";
     }
     if (h.name[KPOD_NAME_LEN - 1] != '\0') {

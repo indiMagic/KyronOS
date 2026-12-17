@@ -1,5 +1,5 @@
 /* STM32H747 implementation of the driver interface and CPU hooks:
- * Pod sandbox (MPU), system call entry (SVC) and Pod faults. */
+ * Pod sandbox (MPU, execution from QSPI), system call entry (SVC) and Pod faults. */
 #include <stddef.h>
 
 #include "board.h"
@@ -15,6 +15,8 @@
 #define POD_EVENT_PRIORITY 5
 
 static const void *pod_tcb;
+static bool flash_ok;
+static uint32_t code_addr, code_size, ram_size; /* what the running Pod may touch */
 volatile uint32_t port_pod_running;
 
 static struct {
@@ -35,8 +37,8 @@ void port_heartbeat(void)
 
 void port_pod_memory(uint8_t **base, uint32_t *size)
 {
-    *base = (uint8_t *)POD_SLOT_ADDR;
-    *size = POD_SLOT_SIZE;
+    *base = (uint8_t *)POD_RAM_ADDR;
+    *size = POD_RAM_SIZE;
 }
 
 uint16_t port_pod_arch(void)
@@ -46,13 +48,18 @@ uint16_t port_pod_arch(void)
 
 uint32_t port_pod_store_count(void)
 {
-    return POD_STORE_COUNT;
+    return flash_ok ? POD_PLACE_COUNT : 0U;
 }
 
 uint8_t *port_pod_store(uint32_t index, uint32_t *size)
 {
-    *size = POD_STORE_SIZE;
-    return (uint8_t *)(POD_STORE_ADDR + (index % POD_STORE_COUNT) * POD_STORE_SIZE);
+    *size = POD_PLACE_SIZE;
+    return (uint8_t *)(POD_STORE_ADDR + (index % POD_PLACE_COUNT) * POD_PLACE_SIZE);
+}
+
+void port_set_flash(bool ok)
+{
+    flash_ok = ok;
 }
 
 void port_pod_task(const void *task)
@@ -67,36 +74,70 @@ void port_on_task_switch(const void *task)
     __ISB();
 }
 
-/* Unprivileged code may use the Pod slot and nothing else; privileged code keeps
- * the default memory map. The slot is executable, which SDRAM is not by default (POD-06). */
+static void region(uint32_t number, uint32_t base, uint8_t size, uint8_t access, bool execute,
+                   bool cacheable)
+{
+    MPU_Region_InitTypeDef r = {0};
+
+    r.Enable = MPU_REGION_ENABLE;
+    r.Number = (uint8_t)number;
+    r.BaseAddress = base;
+    r.Size = size;
+    r.AccessPermission = access;
+    r.DisableExec = execute ? MPU_INSTRUCTION_ACCESS_ENABLE : MPU_INSTRUCTION_ACCESS_DISABLE;
+    r.TypeExtField = cacheable ? MPU_TEX_LEVEL0 : MPU_TEX_LEVEL1;
+    r.IsCacheable = cacheable ? MPU_ACCESS_CACHEABLE : MPU_ACCESS_NOT_CACHEABLE;
+    r.IsBufferable = MPU_ACCESS_NOT_BUFFERABLE;
+    r.IsShareable = MPU_ACCESS_NOT_SHAREABLE;
+    HAL_MPU_ConfigRegion(&r);
+}
+
+/* The MPU_REGION_SIZE_* encoding of 2^(value+1) bytes, at least 32 KB. */
+static uint8_t region_size(uint32_t bytes, uint32_t *actual)
+{
+    uint8_t code = MPU_REGION_SIZE_32KB;
+    uint32_t size = 32U * 1024U;
+
+    while (size < bytes && size < POD_RAM_SIZE) {
+        size *= 2U;
+        code++;
+    }
+    *actual = size;
+    return code;
+}
+
+/* Regions 3 and 4 give the unprivileged Pod task its own flash place and its own RAM.
+ * With no Pod, unprivileged code can access nothing. */
+uint32_t port_pod_protect(const void *code, uint32_t bytes, uint32_t wanted_ram)
+{
+    HAL_MPU_Disable();
+    if (code == NULL) {
+        HAL_MPU_DisableRegion(MPU_REGION_NUMBER3);
+        HAL_MPU_DisableRegion(MPU_REGION_NUMBER4);
+        code_addr = code_size = ram_size = 0;
+    } else {
+        code_addr = (uint32_t)code;
+        code_size = bytes;
+        region(MPU_REGION_NUMBER3, code_addr, MPU_REGION_SIZE_256KB, MPU_REGION_PRIV_RO_URO,
+               true, true);
+        region(MPU_REGION_NUMBER4, POD_RAM_ADDR, region_size(wanted_ram, &ram_size),
+               MPU_REGION_FULL_ACCESS, false, false);
+    }
+    HAL_MPU_Enable(MPU_PRIVILEGED_DEFAULT);
+    SCB_InvalidateICache();
+    return ram_size;
+}
+
+/* Privileged code keeps the default map, with SDRAM and QSPI described as normal memory. */
 void port_sandbox_init(void)
 {
-    MPU_Region_InitTypeDef region = {0};
-
     HAL_MPU_Disable();
-    region.Enable = MPU_REGION_ENABLE;
-    region.Number = MPU_REGION_NUMBER0; /* all SDRAM: normal memory, privileged only */
-    region.BaseAddress = SDRAM_ADDR;
-    region.Size = MPU_REGION_SIZE_32MB;
-    region.AccessPermission = MPU_REGION_PRIV_RW;
-    region.DisableExec = MPU_INSTRUCTION_ACCESS_DISABLE;
-    region.TypeExtField = MPU_TEX_LEVEL1;
-    region.IsBufferable = MPU_ACCESS_NOT_BUFFERABLE;
-    region.IsCacheable = MPU_ACCESS_NOT_CACHEABLE;
-    region.IsShareable = MPU_ACCESS_NOT_SHAREABLE;
-    HAL_MPU_ConfigRegion(&region);
-
-    region.Number = MPU_REGION_NUMBER1; /* the Pod slot overrides it */
-    region.BaseAddress = POD_SLOT_ADDR;
-    region.Size = MPU_REGION_SIZE_4MB;
-    region.AccessPermission = MPU_REGION_FULL_ACCESS;
-    region.DisableExec = MPU_INSTRUCTION_ACCESS_ENABLE;
-    region.TypeExtField = MPU_TEX_LEVEL1; /* normal memory, not cached */
-    region.IsBufferable = MPU_ACCESS_NOT_BUFFERABLE;
-    region.IsCacheable = MPU_ACCESS_NOT_CACHEABLE;
-    region.IsShareable = MPU_ACCESS_NOT_SHAREABLE;
-    HAL_MPU_ConfigRegion(&region);
+    region(MPU_REGION_NUMBER0, SDRAM_ADDR, MPU_REGION_SIZE_32MB, MPU_REGION_PRIV_RW, false, false);
+    /* Keep speculative reads off the QSPI window, then open the 128 MB that exist. */
+    region(MPU_REGION_NUMBER1, QSPI_ADDR, MPU_REGION_SIZE_256MB, MPU_REGION_NO_ACCESS, false, false);
+    region(MPU_REGION_NUMBER2, QSPI_ADDR, MPU_REGION_SIZE_128MB, MPU_REGION_PRIV_RO, false, true);
     HAL_MPU_Enable(MPU_PRIVILEGED_DEFAULT);
+    SCB_EnableICache();
 
     SCB->SHCSR |= SCB_SHCSR_MEMFAULTENA_Msk | SCB_SHCSR_BUSFAULTENA_Msk | SCB_SHCSR_USGFAULTENA_Msk;
     HAL_NVIC_SetPriority(POD_EVENT_IRQn, POD_EVENT_PRIORITY, 0);
@@ -121,6 +162,12 @@ void SWPMI1_IRQHandler(void)
     }
 }
 
+/* A stacked exception frame must lie in the Pod's RAM before the kernel reads it. */
+static bool in_pod_ram(uint32_t sp)
+{
+    return ram_size != 0 && sp >= POD_RAM_ADDR && sp <= POD_RAM_ADDR + ram_size - 32U;
+}
+
 __attribute__((used)) static void pod_svc(uint32_t *frame)
 {
     uint32_t sp = (uint32_t)frame;
@@ -128,9 +175,9 @@ __attribute__((used)) static void pod_svc(uint32_t *frame)
     pending.fault = "bad system call";
     pending.address = sp;
     pending.pc = 0;
-    if (sp >= POD_SLOT_ADDR && sp <= POD_SLOT_ADDR + POD_SLOT_SIZE - 32U) {
+    if (in_pod_ram(sp)) {
         pending.pc = frame[6];
-        if (pending.pc - 2U - POD_SLOT_ADDR < POD_SLOT_SIZE &&
+        if (pending.pc - 2U - code_addr < code_size &&
             *(const uint8_t *)(pending.pc - 2U) == KG_SVC) {
             pending.fault = NULL;
             pending.a0 = frame[0];
@@ -162,7 +209,7 @@ __attribute__((used)) static void fault(uint32_t exc_return, uint32_t *psp, cons
     uint32_t address = (status & SCB_CFSR_MMARVALID_Msk) ? SCB->MMFAR
                      : (status & SCB_CFSR_BFARVALID_Msk) ? SCB->BFAR : 0U;
     uint32_t sp = (uint32_t)psp;
-    uint32_t pc = (sp >= POD_SLOT_ADDR && sp <= POD_SLOT_ADDR + POD_SLOT_SIZE - 32U) ? psp[6] : 0U;
+    uint32_t pc = (in_pod_ram(sp)) ? psp[6] : 0U;
 
     /* Only a fault raised by the Pod itself is survivable. */
     if (!port_pod_running || (exc_return & 8U) == 0) {

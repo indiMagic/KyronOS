@@ -3,7 +3,7 @@
 #include <string.h>
 
 #define COLUMNS 4
-#define ICON 112
+#define ICON KPOD_ICON_SIDE
 #define BUTTON_W 120
 
 #define BACKGROUND GFX_RGB(16, 24, 40)
@@ -36,11 +36,9 @@ static void bar(const char *title)
     gfx_text(screen, 16, 12, title, (int)strlen(title), WHITE, 1);
 }
 
-void home_draw(const char *const names[HOME_MAX_ICONS], const char *message)
+void home_draw(const char *const names[HOME_MAX_ICONS],
+               const uint16_t *const icons[HOME_MAX_ICONS], const char *message)
 {
-    static const uint16_t colors[] = {
-        GFX_RGB(64, 128, 220), GFX_RGB(70, 170, 100), GFX_RGB(210, 120, 50), GFX_RGB(150, 90, 200),
-    };
     gfx_rect_t screen = gfx_screen();
     int shown = 0;
 
@@ -52,10 +50,8 @@ void home_draw(const char *const names[HOME_MAX_ICONS], const char *message)
         }
         shown++;
         gfx_rect_t c = cell(i);
-        gfx_rect_t icon = {c.x + (c.w - ICON) / 2, c.y + 24, ICON, ICON};
-        gfx_fill(screen, icon, colors[i % 4]);
-        char letter[2] = {names[i][0], '\0'};
-        centred(c.x + c.w / 2, icon.y + ICON / 2 - 12, letter, WHITE, 1);
+        gfx_rect_t icon = {c.x + (c.w - ICON) / 2, c.y + 30, ICON, ICON};
+        gfx_image(icon.x, icon.y, ICON, ICON, icons[i]);
         centred(c.x + c.w / 2, icon.y + ICON + 8, names[i], WHITE, 0);
     }
     if (shown == 0) {

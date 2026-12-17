@@ -6,8 +6,8 @@
 
 static bool check(uint32_t seed)
 {
-    volatile uint32_t *slot = (volatile uint32_t *)POD_SLOT_ADDR;
-    const uint32_t words = POD_SLOT_SIZE / 4U;
+    volatile uint32_t *slot = (volatile uint32_t *)POD_RAM_ADDR;
+    const uint32_t words = POD_RAM_SIZE / 4U;
 
     for (uint32_t i = 0; i < words; i++) {
         slot[i] = i ^ seed;

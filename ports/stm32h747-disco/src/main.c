@@ -28,6 +28,9 @@ int main(void)
     }
     board_log("SDRAM ok");
     port_sandbox_init();
+    bool flash_ok = port_flash_init();
+    port_set_flash(flash_ok);
+    board_log(flash_ok ? "QSPI flash mapped" : "WARNING: QSPI flash failed; no Pods");
     if (!port_display_init()) {
         board_log("Display failed");
         board_panic();

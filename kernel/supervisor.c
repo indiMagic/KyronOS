@@ -48,7 +48,6 @@ void kernel_pod_fault_isr(const char *kind, uint32_t address, uint32_t pc)
 }
 
 #define TICK_MS 20U
-#define RESCAN_MS 500U
 
 /* A tap from the touch screen, or "tap X Y" on the developer console. */
 static bool input_tap(int *x, int *y)
@@ -82,22 +81,24 @@ static bool input_tap(int *x, int *y)
     return false;
 }
 
-/* Checks a stored image without trusting it; NULL if it can be launched. */
-static const char *stored_pod_error(uint32_t index, uint8_t **image, kpod_header_t *h)
+/* Checks the image in a flash place; NULL if it can be launched. */
+static const char *stored_pod_error(uint32_t index, const uint8_t **image, kpod_header_t *h)
 {
-    uint8_t *slot;
-    uint32_t slot_size, room;
+    uint8_t *ram;
+    uint32_t ram_size, room;
 
-    port_pod_memory(&slot, &slot_size);
+    port_pod_memory(&ram, &ram_size);
     *image = port_pod_store(index, &room);
+    if (*image == NULL) {
+        return "no flash";
+    }
     memcpy(h, *image, sizeof *h);
     if (h->magic != KPOD_MAGIC) {
         return "empty";
     }
-    if (h->image_size > room) {
-        return "too large for the store";
-    }
-    return kpod_check(*image, (uint32_t)(uintptr_t)slot, slot_size, port_pod_arch());
+    const kpod_limits_t limits = {(uint32_t)(uintptr_t)*image, room, (uint32_t)(uintptr_t)ram,
+                                  ram_size, port_pod_arch()};
+    return kpod_check(*image, &limits);
 }
 
 static void run_pod(uint32_t index)
@@ -105,26 +106,22 @@ static void run_pod(uint32_t index)
     char name[KPOD_NAME_LEN];
     char line[128];
     kpod_header_t h;
-    uint8_t *image, *slot;
-    uint32_t slot_size;
+    const uint8_t *image;
+    uint8_t *ram;
+    uint32_t ram_room;
 
-    port_pod_memory(&slot, &slot_size);
+    port_pod_memory(&ram, &ram_room);
     if (stored_pod_error(index, &image, &h) != NULL) {
         return;
     }
-    memset(slot, 0, h.mem_size <= slot_size ? h.mem_size : slot_size);
-    memcpy(slot, image, h.image_size);
-    /* Check the copy that will run, not the stored one. */
-    if (kpod_check(slot, (uint32_t)(uintptr_t)slot, slot_size, port_pod_arch()) != NULL) {
-        port_log("Pod changed while loading");
-        return;
-    }
-    memcpy(&h, slot, sizeof h);
     memcpy(name, h.name, sizeof name);
-    const kgate_pod_t pod = {name, slot, (uint32_t)(uintptr_t)slot, h.mem_size};
+    /* Code stays in flash; only the Pod's RAM area is prepared. */
+    const uint32_t ram_given = port_pod_protect(image, h.image_size, h.ram_size);
+    memset(ram, 0, ram_given);
+    const kgate_pod_t pod = {name, image, h.image_size, ram, ram_given};
 
-    snprintf(line, sizeof line, "Loading Pod '%s': %lu bytes, %lu bytes RAM", name,
-             (unsigned long)h.image_size, (unsigned long)h.mem_size);
+    snprintf(line, sizeof line, "Starting Pod '%s': code at 0x%08lX, %lu bytes of RAM", name,
+             (unsigned long)(uintptr_t)image, (unsigned long)ram_given);
     port_log(line);
     home_draw_pod_frame(name);
     gfx_present();
@@ -132,7 +129,7 @@ static void run_pod(uint32_t index)
     os_signal_clear();
     port_pod_task(&pod_task);
     os_task_create(&pod_task, "pod", (void (*)(void *))(uintptr_t)h.entry,
-                   slot + (h.mem_size - h.stack_size), h.stack_size, PRIORITY_POD);
+                   ram, h.stack_size, PRIORITY_POD);
 
     uint32_t last_run = os_time_ms();
     uint32_t wake_at = 0, last_frame = last_run;
@@ -188,66 +185,70 @@ static void run_pod(uint32_t index)
 
     os_task_delete(&pod_task);
     port_pod_task(NULL);
+    (void)port_pod_protect(NULL, 0, 0);
+    /* Nothing of the Pod's stack, variables or heap outlives it. */
+    memset(ram, 0, ram_given);
+    snprintf(line, sizeof line, "Pod '%s': %lu bytes of RAM erased", name, (unsigned long)ram_given);
+    port_log(line);
 }
 
-/* Redraws Home if the stored Pods changed, or if forced. */
-static void show_home(bool force)
+/* Reads the flash places and draws Home. Flash only changes while KyronOS is not running. */
+static uint32_t installed; /* bit i: place i holds a Pod that passed the checks */
+
+static void scan_pods(void)
 {
-    static char names[HOME_MAX_ICONS][KPOD_NAME_LEN];
-    static uint32_t seen[HOME_MAX_ICONS];
-    const char *shown[HOME_MAX_ICONS] = {0};
-    bool changed = force;
     uint32_t count = port_pod_store_count();
 
+    installed = 0;
     for (uint32_t i = 0; i < count && i < HOME_MAX_ICONS; i++) {
         kpod_header_t h;
-        uint8_t *image;
-        uint32_t id = stored_pod_error(i, &image, &h) == NULL ? h.crc32 : 0;
-        if (id != seen[i]) {
-            seen[i] = id;
-            changed = true;
-            if (id != 0) {
-                char line[96];
-                memcpy(names[i], h.name, KPOD_NAME_LEN);
-                snprintf(line, sizeof line, "Home: '%.31s' in place %lu", names[i], (unsigned long)i);
-                port_log(line);
-            }
+        const uint8_t *image;
+        const char *error = stored_pod_error(i, &image, &h);
+        char line[128];
+        if (error == NULL) {
+            installed |= 1U << i;
+            snprintf(line, sizeof line, "Home: '%.31s' in place %lu", h.name, (unsigned long)i);
+            port_log(line);
+        } else if (strcmp(error, "empty") != 0) {
+            snprintf(line, sizeof line, "Place %lu rejected: %s", (unsigned long)i, error);
+            port_log(line);
         }
-        shown[i] = id != 0 ? names[i] : NULL;
     }
-    if (changed) {
-        home_draw(shown, "Tap an icon to start a Pod");
-        gfx_present();
+}
+
+static void show_home(void)
+{
+    const char *names[HOME_MAX_ICONS] = {0};
+    const uint16_t *icons[HOME_MAX_ICONS] = {0};
+
+    for (uint32_t i = 0; i < HOME_MAX_ICONS; i++) {
+        uint32_t room;
+        if (installed & (1U << i)) {
+            const uint8_t *image = port_pod_store(i, &room);
+            const kpod_header_t *h = (const kpod_header_t *)(const void *)image;
+            names[i] = h->name;
+            icons[i] = (const uint16_t *)(const void *)(image + h->icon_offset);
+        }
     }
+    home_draw(names, icons, "Tap an icon to start a Pod");
+    gfx_present();
 }
 
 static void supervisor(void *arg)
 {
     (void)arg;
-    uint32_t room;
-
-    for (uint32_t i = 0; i < port_pod_store_count(); i++) {
-        memset(port_pod_store(i, &room), 0, sizeof(kpod_header_t)); /* left from before the reset */
-    }
-    show_home(true);
+    scan_pods();
+    show_home();
     port_log("Kernel running; Home is shown");
 
-    uint32_t last_scan = os_time_ms();
     for (;;) {
         int x, y;
         if (input_tap(&x, &y)) {
             int icon = home_hit_icon(x, y);
-            uint8_t *image;
-            kpod_header_t h;
-            if (icon >= 0 && (uint32_t)icon < port_pod_store_count() &&
-                stored_pod_error((uint32_t)icon, &image, &h) == NULL) {
+            if (icon >= 0 && (installed & (1U << icon))) {
                 run_pod((uint32_t)icon);
-                show_home(true);
+                show_home();
             }
-        }
-        if (os_time_ms() - last_scan >= RESCAN_MS) {
-            last_scan = os_time_ms();
-            show_home(false);
         }
         os_sleep_ms(TICK_MS);
     }

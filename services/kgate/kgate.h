@@ -6,9 +6,10 @@
 
 typedef struct {
     const char *name;    /* kernel copy of the Pod's name */
-    const uint8_t *base; /* the Pod's memory */
-    uint32_t addr;
-    uint32_t size;
+    const uint8_t *code; /* the Pod's image in flash */
+    uint32_t code_size;
+    const uint8_t *ram; /* the Pod's RAM */
+    uint32_t ram_size;
 } kgate_pod_t;
 
 typedef enum {

@@ -4,24 +4,27 @@ import struct
 import sys
 import zlib
 
-HEADER = struct.Struct("<IHHHHIIIIIII32s")  # must match include/kyron/pod.h
+HEADER = struct.Struct("<IHHHHIIIIIIIII32s")  # must match include/kyron/pod.h
 MAGIC = 0x444F504B
-CRC_OFFSET = 36
+CRC_OFFSET = 44
+ICON_BYTES = 96 * 96 * 2
 
 
 def pack(image: bytes) -> tuple[bytes, str]:
     """Return the image with its CRC set, and a one-line summary."""
     if len(image) < HEADER.size:
         raise ValueError("file is shorter than a Pod header")
-    (magic, version, _arch, _major, _minor, load, size, mem, entry,
-     stack_top, stack_size, _crc, name) = HEADER.unpack_from(image)
-    if magic != MAGIC or version != 1:
-        raise ValueError("not a version 1 Pod image")
+    (magic, version, _arch, _major, _minor, flash, size, icon, ram, ram_size,
+     stack, heap, entry, _crc, name) = HEADER.unpack_from(image)
+    if magic != MAGIC or version != 2:
+        raise ValueError("not a version 2 Pod image")
     if size != len(image):
         raise ValueError(f"header says {size} bytes, file has {len(image)}")
-    if not load + HEADER.size <= (entry & ~1) < load + size or not entry & 1:
+    if not flash + HEADER.size <= (entry & ~1) < flash + size or not entry & 1:
         raise ValueError("entry point is outside the image or not Thumb")
-    if mem < size or stack_top != load + mem or stack_size > mem - size:
+    if icon < HEADER.size or icon + ICON_BYTES > size:
+        raise ValueError("icon is missing or outside the image")
+    if stack + heap > ram_size:
         raise ValueError("memory sizes are inconsistent")
     if name[-1] != 0:
         raise ValueError("name is too long")
@@ -31,7 +34,8 @@ def pack(image: bytes) -> tuple[bytes, str]:
     crc = zlib.crc32(out)
     struct.pack_into("<I", out, CRC_OFFSET, crc)
     text = name.split(b"\0")[0].decode()
-    return bytes(out), f"{text}: {size} bytes at 0x{load:08X}, uses {mem} bytes RAM, CRC {crc:08X}"
+    return bytes(out), (f"{text}: {size} bytes of flash at 0x{flash:08X}, {ram_size} bytes of RAM "
+                        f"(stack {stack}, heap {heap}), CRC {crc:08X}")
 
 
 def main() -> int:

@@ -14,16 +14,29 @@
 #define TEXT_MAX 64U
 #define SLEEP_MAX_MS 60000U
 
+/* The kernel's pointer for [ptr, ptr + len) if the Pod owns it, else NULL (GATE-04). */
+static const uint8_t *pod_ptr(const kgate_pod_t *pod, uint32_t ptr, uint32_t len)
+{
+    if (kpod_range_ok(ptr, len, (uint32_t)(uintptr_t)pod->ram, pod->ram_size)) {
+        return pod->ram + (ptr - (uint32_t)(uintptr_t)pod->ram);
+    }
+    if (kpod_range_ok(ptr, len, (uint32_t)(uintptr_t)pod->code, pod->code_size)) {
+        return pod->code + (ptr - (uint32_t)(uintptr_t)pod->code);
+    }
+    return NULL;
+}
+
 static int32_t pod_log(const kgate_pod_t *pod, uint32_t ptr, uint32_t len)
 {
     char line[160];
+    const uint8_t *text = pod_ptr(pod, ptr, len);
 
-    if (len > LOG_MAX || !kpod_range_ok(ptr, len, pod->addr, pod->size)) {
+    if (len > LOG_MAX || text == NULL) {
         return -1;
     }
     int n = snprintf(line, sizeof line - LOG_MAX, "[%s] ", pod->name);
     for (uint32_t i = 0; i < len; i++) {
-        uint8_t c = pod->base[ptr - pod->addr + i];
+        uint8_t c = text[i];
         line[n++] = (c >= 32 && c < 127) ? (char)c : '.';
     }
     line[n] = '\0';
@@ -35,20 +48,22 @@ static int32_t pod_draw(const kgate_pod_t *pod, uint32_t number, uint32_t ptr)
 {
     kg_draw_t d;
 
-    if (!kpod_range_ok(ptr, sizeof d, pod->addr, pod->size)) {
+    const uint8_t *arg = pod_ptr(pod, ptr, sizeof d);
+
+    if (arg == NULL) {
         return -1;
     }
-    memcpy(&d, pod->base + (ptr - pod->addr), sizeof d);
+    memcpy(&d, arg, sizeof d);
     const gfx_rect_t area = home_pod_area();
     if (number == KG_CALL_FILL) {
         gfx_fill(area, (gfx_rect_t){area.x + d.x, area.y + d.y, d.w, d.h}, d.color);
         return 0;
     }
-    if (d.text_len > TEXT_MAX || !kpod_range_ok(d.text, d.text_len, pod->addr, pod->size)) {
+    const uint8_t *text = pod_ptr(pod, d.text, d.text_len);
+    if (d.text_len > TEXT_MAX || text == NULL) {
         return -1;
     }
-    gfx_text(area, area.x + d.x, area.y + d.y, (const char *)pod->base + (d.text - pod->addr),
-             d.text_len, d.color, 1);
+    gfx_text(area, area.x + d.x, area.y + d.y, (const char *)text, d.text_len, d.color, 1);
     return 0;
 }
 

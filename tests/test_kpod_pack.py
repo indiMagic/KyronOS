@@ -9,27 +9,28 @@ spec = importlib.util.spec_from_file_location("kpod_pack", path)
 kpod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(kpod)
 
-LOAD = 0xD0400000
+FLASH = 0x97000000
 
 
 def image(**changes):
-    size = kpod.HEADER.size + 16
-    fields = dict(magic=kpod.MAGIC, version=1, arch=1, major=0, minor=1, load=LOAD,
-                  size=size, mem=size + 1024, entry=LOAD + kpod.HEADER.size + 1,
-                  top=LOAD + size + 1024, stack=1024, crc=0, name=b"Test")
+    size = kpod.HEADER.size + kpod.ICON_BYTES + 16
+    fields = dict(magic=kpod.MAGIC, version=2, arch=1, major=0, minor=2, flash=FLASH, size=size,
+                  icon=kpod.HEADER.size, ram=0xD0400000, ram_size=4096, stack=1024, heap=1024,
+                  entry=FLASH + size - 15, crc=0, name=b"Test")
     fields.update(changes)
-    return kpod.HEADER.pack(*fields.values()) + bytes(16)
+    return kpod.HEADER.pack(*fields.values()) + bytes(kpod.ICON_BYTES + 16)
 
 
 class PackTest(unittest.TestCase):
     def test_crc_is_filled_in(self):
         out, _ = kpod.pack(image())
-        stored = int.from_bytes(out[36:40], "little")
-        self.assertEqual(stored, zlib.crc32(out[:36] + bytes(4) + out[40:]))
+        stored = int.from_bytes(out[44:48], "little")
+        self.assertEqual(stored, zlib.crc32(out[:44] + bytes(4) + out[48:]))
 
     def test_bad_headers_are_rejected(self):
-        for change in (dict(magic=0), dict(size=10), dict(entry=LOAD + 0x10000 + 1),
-                       dict(entry=LOAD + kpod.HEADER.size), dict(mem=10), dict(name=b"x" * 32)):
+        for change in (dict(magic=0), dict(size=10), dict(entry=FLASH + 0x100000 + 1),
+                       dict(entry=FLASH + kpod.HEADER.size), dict(icon=100000),
+                       dict(stack=8192), dict(name=b"x" * 32)):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 kpod.pack(image(**change))
 

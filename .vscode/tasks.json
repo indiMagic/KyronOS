@@ -53,23 +53,7 @@
       "problemMatcher": []
     },
     {
-      "label": "Pod: build hello",
-      "type": "shell",
-      "command": "cmake --preset release; if ($?) { cmake --build --preset release }",
-      "options": {
-        "cwd": "${workspaceFolder}/pods/hello",
-        "shell": {
-          "executable": "powershell.exe",
-          "args": [
-            "-NoProfile",
-            "-Command"
-          ]
-        }
-      },
-      "problemMatcher": "$gcc"
-    },
-    {
-      "label": "STM32: push hello Pod",
+      "label": "STM32: install Pods into QSPI flash",
       "type": "process",
       "command": "powershell",
       "args": [
@@ -77,9 +61,8 @@
         "-ExecutionPolicy",
         "Bypass",
         "-File",
-        "${workspaceFolder}/ports/stm32h747-disco/push-pod.ps1"
+        "${workspaceFolder}/ports/stm32h747-disco/install-pod.ps1"
       ],
-      "dependsOn": "Pod: build hello",
       "problemMatcher": []
     }
   ]
