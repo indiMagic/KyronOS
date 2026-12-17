@@ -11,79 +11,84 @@
 
 #define WIDTH 800U
 #define HEIGHT 480U
+#define TILE 16U
 
-static uint16_t *const buffers[2] = {(uint16_t *)FRAMEBUFFER_0, (uint16_t *)FRAMEBUFFER_1};
+/* The panel is 480 wide and 800 high. It can turn a landscape picture itself, but then a new
+ * frame crosses its refresh sideways and moving pictures show a slanted split. So the panel
+ * runs upright, everything is drawn on a landscape canvas, and showing a frame turns it. */
+static uint16_t *const canvas = (uint16_t *)CANVAS_ADDR;
+static uint16_t *const scan[2] = {(uint16_t *)FRAMEBUFFER_0, (uint16_t *)FRAMEBUFFER_1};
 static unsigned back = 1;
-static bool swapping;                 /* a swap was asked for and not yet finished */
-static uint32_t stale_y, stale_rows;  /* rows the new back buffer is behind by */
-
-static void finish_swap(void);
+static bool swapping;                          /* a swap was asked for and may not be done */
+static uint32_t last_top, last_end = HEIGHT;   /* the rows the other scan buffer got last */
 
 bool port_display_init(void)
 {
-    memset(buffers[0], 0, WIDTH * HEIGHT * 2U);
-    memset(buffers[1], 0, WIDTH * HEIGHT * 2U);
+    memset(canvas, 0, WIDTH * HEIGHT * 2U);
+    memset(scan[0], 0, WIDTH * HEIGHT * 2U);
+    memset(scan[1], 0, WIDTH * HEIGHT * 2U);
     /* LTDC starts at FRAMEBUFFER_0, the BSP's default layer address. */
-    return BSP_LCD_InitEx(0, LCD_ORIENTATION_LANDSCAPE, LCD_PIXEL_FORMAT_RGB565,
-                          WIDTH, HEIGHT) == BSP_ERROR_NONE;
+    return BSP_LCD_InitEx(0, LCD_ORIENTATION_PORTRAIT, LCD_PIXEL_FORMAT_RGB565,
+                          HEIGHT, WIDTH) == BSP_ERROR_NONE;
 }
 
 uint16_t *port_display_buffer(uint16_t *width, uint16_t *height)
 {
     *width = WIDTH;
     *height = HEIGHT;
-    finish_swap(); /* nothing may draw on a buffer that is still on the screen */
-    return buffers[back];
+    return canvas;
 }
 
-/* Chrom-ART copy of some rows of a frame (GFX-03). */
-static void copy_rows(const uint16_t *from, uint16_t *to, uint32_t rows)
+/* Turns rows top..end of the canvas into a scan buffer, where they are columns. Works in
+ * tiles, so that both reading and writing go through memory in whole runs. */
+static void turn_rows(uint16_t *to, uint32_t top, uint32_t end)
 {
-    __HAL_RCC_DMA2D_CLK_ENABLE();
-    DMA2D->CR = DMA2D_M2M;
-    DMA2D->FGMAR = (uint32_t)from;
-    DMA2D->OMAR = (uint32_t)to;
-    DMA2D->FGOR = 0;
-    DMA2D->OOR = 0;
-    DMA2D->FGPFCCR = DMA2D_INPUT_RGB565;
-    DMA2D->OPFCCR = DMA2D_OUTPUT_RGB565;
-    DMA2D->NLR = (WIDTH << DMA2D_NLR_PL_Pos) | rows;
-    DMA2D->CR |= DMA2D_CR_START;
-    uint32_t start = HAL_GetTick();
-    while ((DMA2D->CR & DMA2D_CR_START) != 0 && HAL_GetTick() - start < 50U) {
+    uint32_t tile[TILE][TILE / 2U]; /* two pixels to a word, one row per screen column */
+
+    for (uint32_t y0 = top - top % TILE; y0 < end; y0 += TILE) {
+        for (uint32_t x0 = 0; x0 < WIDTH; x0 += TILE) {
+            for (uint32_t j = 0; j < TILE; j++) {
+                const uint16_t *from = canvas + (y0 + j) * WIDTH + x0;
+                uint32_t column = TILE - 1U - j; /* the bottom row comes first */
+                for (uint32_t i = 0; i < TILE; i++) {
+                    ((uint16_t *)tile[i])[column] = from[i];
+                }
+            }
+            for (uint32_t i = 0; i < TILE; i++) {
+                memcpy(to + (x0 + i) * HEIGHT + (HEIGHT - TILE - y0), tile[i], TILE * 2U);
+            }
+        }
     }
 }
 
-/* Waits for the screen to take the new picture, at its next refresh, then brings the other
- * buffer up to date where it differs. Done only when that buffer is wanted again, usually a
- * whole tick later, so the wait does not take time from a running Pod. */
-static void finish_swap(void)
-{
-    if (!swapping) {
-        return;
-    }
-    uint32_t start = HAL_GetTick();
-    while ((hlcd_ltdc.Instance->SRCR & LTDC_SRCR_VBR) != 0 && HAL_GetTick() - start < 50U) {
-    }
-    swapping = false;
-    if (stale_rows != 0) {
-        copy_rows(buffers[back ^ 1U] + stale_y * WIDTH, buffers[back] + stale_y * WIDTH, stale_rows);
-        /* Chrom-ART wrote behind the cache's back (GFX-06). */
-        SCB_InvalidateDCache_by_Addr((uint32_t *)(buffers[back] + stale_y * WIDTH),
-                                     (int32_t)(stale_rows * WIDTH * 2U));
-    }
-}
-
-/* Shows the drawn frame. */
+/* Shows the drawn frame at the screen's next refresh. */
 void port_display_present_rows(uint16_t y, uint16_t rows)
 {
-    finish_swap();
+    uint32_t top = y < HEIGHT ? y : HEIGHT;
+    uint32_t end = rows > HEIGHT - top ? HEIGHT : top + rows;
+
+    /* rows 0 does not say what was drawn (a scrolling frame), so take it all. */
+    if (rows == 0) {
+        top = 0;
+        end = HEIGHT;
+    }
+
+    /* Nothing may write to the buffer that is still on the screen. */
+    uint32_t start = HAL_GetTick();
+    while (swapping && (hlcd_ltdc.Instance->SRCR & LTDC_SRCR_VBR) != 0
+           && HAL_GetTick() - start < 50U) {
+    }
+    /* This buffer also missed what the other one got last time. */
+    uint32_t from = top < last_top ? top : last_top;
+    uint32_t to = end > last_end ? end : last_end;
+    turn_rows(scan[back], from, to);
+    last_top = top;
+    last_end = end;
+
     __DSB();
-    (void)HAL_LTDC_SetAddress_NoReload(&hlcd_ltdc, (uint32_t)buffers[back], 0);
+    (void)HAL_LTDC_SetAddress_NoReload(&hlcd_ltdc, (uint32_t)scan[back], 0);
     (void)HAL_LTDC_Reload(&hlcd_ltdc, LTDC_RELOAD_VERTICAL_BLANKING);
     back ^= 1U;
-    stale_y = y;
-    stale_rows = y < HEIGHT ? (rows > HEIGHT - y ? HEIGHT - y : rows) : 0U;
     swapping = true;
 }
 
