@@ -306,8 +306,7 @@ if (kg_sensor(KG_SENSOR_CHIP, &amp;chip) == 0) {
   <table>
     <tr><th>Area</th><th>Minimum</th><th>Default</th><th>Maximum</th><th>Where</th></tr>
     <tr><td>Flash image</td><td>31 KB*</td><td>86&ndash;115 KB with graphics</td><td>14 MB</td><td>External flash</td></tr>
-    <tr><td>Header</td><td>80 B</td><td>80 B</td><td>80 B</td><td>in the image</td></tr>
-    <tr><td>Icon</td><td>18 KB</td><td>18 KB</td><td>18 KB</td><td>in the image</td></tr>
+    <tr><td>Header and icon</td><td>18 KB</td><td>18 KB</td><td>18 KB</td><td>in the image</td></tr>
     <tr><td>Code, constants, data start values</td><td>a few KB</td><td>68&ndash;97 KB</td><td>about 14 MB</td><td>in the image</td></tr>
     <tr><td>Stack</td><td>1 KB</td><td>16 KB</td><td>RAM minus the rest</td><td>Internal RAM</td></tr>
     <tr><td>Data and bss</td><td>0</td><td>1&ndash;6 KB</td><td>RAM minus the rest</td><td>Internal RAM</td></tr>
@@ -325,14 +324,7 @@ if (kg_sensor(KG_SENSOR_CHIP, &amp;chip) == 0) {
     <li>If a Pod does not fit, the build fails; KyronOS also checks each image before running it.</li>
   </ul>
   <h2>Room for apps</h2>
-  <p>15.75 MB of external flash. A Pod takes whole 128 KB blocks, as many as it needs. The Menu shows the room left and the largest app that fits now.</p>
-  <table>
-    <tr><th>Installed</th><th>Free</th><th>Largest app that fits</th></tr>
-    <tr><td>Nothing</td><td>15.75 MB</td><td>14 MB</td></tr>
-    <tr><td>The 13 apps of this guide</td><td>14.1 MB</td><td>7 MB</td></tr>
-    <tr><td>Two large apps</td><td colspan="2">for example 7 MB each</td></tr>
-  </table>
-  <p>A large Pod must start on a multiple of its size rounded up to a power of two, so free room can be more than the largest app. Home shows up to 32 apps. Only one Pod runs at a time.</p>
+  <p>15.75 MB of flash, in 128 KB blocks. With the 13 apps of this guide, 14.1 MB is free and the largest app that fits is 7 MB; with nothing installed it is 14 MB. The Menu shows both figures.</p>
 <pre>kyron_add_pod(game NAME "Game" PLACE 13 ICON icon.png
               STACK 32768 HEAP 131072 SOURCES src/main.c)</pre>
   <p>A stack overflow stops the Pod. A <code>malloc</code> beyond the heap returns <code>NULL</code>, so check it.</p>
