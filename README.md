@@ -94,6 +94,13 @@ the kernel. Every Pod build then signs its file. Back the private key up, and ne
 To sign an existing file: `python tools/kpod-sign.py sign app.kpod`. `install-pod.ps1`, which
 writes through the debugger, does not check signatures.
 
+## From a HEX file
+
+`tools/hex2kpod.py app.hex --elf app.elf` turns the Intel HEX file of a Pod (built with the SDK, so it
+starts with the Pod header) into a signed `.kpod`. Without `--elf` the app installs only at the flash
+address it was linked for. `tools/build-exe.ps1` makes `tools/bin/hex2kpod.exe`, which needs no
+Python; it takes the same arguments and uses your private key from the same place.
+
 ## Installing and removing apps on the board
 
 Tap **Menu** at the top right of Home. Uninstall removes an app. Install opens a FAT32 SD card, or a FAT32 USB drive on the micro-AB connector CN1 (with an OTG adapter), and installs a `.kpod` file from any folder, after checking it. The USB code is ST's USB Host library (`hardware/stm32h747-disco/vendor/usbh`, licence SLA0044).
