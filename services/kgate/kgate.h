@@ -10,6 +10,7 @@ typedef struct {
     uint32_t code_size;
     const uint8_t *ram; /* the Pod's RAM */
     uint32_t ram_size;
+    const uint32_t *touch; /* state returned by KG_CALL_TOUCH */
 } kgate_pod_t;
 
 typedef enum {

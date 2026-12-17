@@ -120,10 +120,12 @@ uint32_t port_pod_protect(const void *code, uint32_t bytes, uint32_t wanted_ram)
         code_size = bytes;
         region(MPU_REGION_NUMBER3, code_addr, MPU_REGION_SIZE_256KB, MPU_REGION_PRIV_RO_URO,
                true, true);
+        /* Write-through cached: the Pod renders frames here. */
         region(MPU_REGION_NUMBER4, POD_RAM_ADDR, region_size(wanted_ram, &ram_size),
-               MPU_REGION_FULL_ACCESS, false, false);
+               MPU_REGION_FULL_ACCESS, false, true);
     }
     HAL_MPU_Enable(MPU_PRIVILEGED_DEFAULT);
+    SCB_CleanInvalidateDCache(); /* no line of one Pod is left for the next */
     SCB_InvalidateICache();
     return ram_size;
 }
@@ -138,6 +140,7 @@ void port_sandbox_init(void)
     region(MPU_REGION_NUMBER2, QSPI_ADDR, MPU_REGION_SIZE_128MB, MPU_REGION_PRIV_RO, false, true);
     HAL_MPU_Enable(MPU_PRIVILEGED_DEFAULT);
     SCB_EnableICache();
+    SCB_EnableDCache();
 
     SCB->SHCSR |= SCB_SHCSR_MEMFAULTENA_Msk | SCB_SHCSR_BUSFAULTENA_Msk | SCB_SHCSR_USGFAULTENA_Msk;
     HAL_NVIC_SetPriority(POD_EVENT_IRQn, POD_EVENT_PRIORITY, 0);

@@ -67,6 +67,31 @@ static int32_t pod_draw(const kgate_pod_t *pod, uint32_t number, uint32_t ptr)
     return 0;
 }
 
+static int32_t pod_blit(const kgate_pod_t *pod, uint32_t ptr)
+{
+    const uint8_t *arg = pod_ptr(pod, ptr, sizeof(kg_blit_t));
+    kg_blit_t b;
+
+    if (arg == NULL) {
+        return -1;
+    }
+    memcpy(&b, arg, sizeof b);
+    if (b.w <= 0 || b.w > 1024 || b.h <= 0 || b.h > 1024 || b.stride < b.w || b.stride > 2048 ||
+        (b.pixels & 1U) != 0) {
+        return -1;
+    }
+    /* Bounded above, so this cannot overflow. */
+    uint32_t bytes = ((uint32_t)(b.h - 1) * b.stride + (uint32_t)b.w) * 2U;
+    const uint8_t *pixels = pod_ptr(pod, b.pixels, bytes);
+    if (pixels == NULL) {
+        return -1;
+    }
+    const gfx_rect_t area = home_pod_area();
+    gfx_blit(area, area.x + b.x, area.y + b.y, b.w, b.h, b.stride,
+             (const uint16_t *)(const void *)pixels);
+    return 0;
+}
+
 kgate_action_t kgate_call(const kgate_pod_t *pod, uint32_t number, uint32_t a0, uint32_t a1,
                           uint32_t *result, uint32_t *sleep_ms)
 {
@@ -94,6 +119,12 @@ kgate_action_t kgate_call(const kgate_pod_t *pod, uint32_t number, uint32_t a0, 
     case KG_CALL_FILL:
     case KG_CALL_TEXT:
         *result = (uint32_t)pod_draw(pod, number, a0);
+        return KGATE_DONE;
+    case KG_CALL_BLIT:
+        *result = (uint32_t)pod_blit(pod, a0);
+        return KGATE_DONE;
+    case KG_CALL_TOUCH:
+        *result = *pod->touch;
         return KGATE_DONE;
     case KG_CALL_EXIT:
         snprintf(line, sizeof line, "Pod '%s' exited with code %ld", pod->name, (long)(int32_t)a0);

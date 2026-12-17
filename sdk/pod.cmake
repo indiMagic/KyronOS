@@ -33,14 +33,15 @@ function(kyron_add_pod target)
     set(cpu -mcpu=cortex-m7 -mthumb -mfpu=fpv5-d16 -mfloat-abi=hard)
     add_executable(${target} ${POD_SOURCES} ${icon_c}
         ${KYRON_ROOT}/sdk/src/pod_start.c
-        ${KYRON_ROOT}/sdk/src/kgate_arm.c)
+        ${KYRON_ROOT}/sdk/src/kgate_arm.c
+        ${KYRON_ROOT}/sdk/gfx/pg.c)
     set_target_properties(${target} PROPERTIES SUFFIX ".elf"
         LINK_DEPENDS "${memory_ld};${KYRON_ROOT}/sdk/pod.ld")
-    target_include_directories(${target} PRIVATE ${KYRON_ROOT}/include)
+    target_include_directories(${target} PRIVATE ${KYRON_ROOT}/include ${KYRON_ROOT}/sdk/gfx)
     target_compile_definitions(${target} PRIVATE POD_NAME="${POD_NAME}")
-    target_compile_options(${target} PRIVATE ${cpu} -Os -g3 -Wall -Wextra
+    target_compile_options(${target} PRIVATE ${cpu} -O2 -g3 -fno-math-errno -Wall -Wextra
         -ffunction-sections -fdata-sections)
-    target_link_options(${target} PRIVATE ${cpu} -nostartfiles --specs=nano.specs --specs=nosys.specs
+    target_link_options(${target} PRIVATE ${cpu} -nostartfiles --specs=nano.specs --specs=nosys.specs -u _printf_float
         -T${memory_ld} -T${KYRON_ROOT}/sdk/pod.ld
         -Wl,--defsym=__pod_stack_size=${POD_STACK} -Wl,--defsym=__pod_heap_size=${POD_HEAP}
         -Wl,--gc-sections -Wl,--no-warn-rwx-segments -Wl,--print-memory-usage)

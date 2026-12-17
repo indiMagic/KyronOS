@@ -1,7 +1,7 @@
 # Builds Pods and writes them into their places in external QSPI flash, where their code runs.
 # This stops whatever runs on the board; start KyronOS again with run-ram.ps1.
 # Internal flash and option bytes are not touched.
-param([string[]]$Pods = @('hello', 'badread', 'spin', 'overflow'))
+param([string[]]$Pods = @('calculator', 'bricks', 'trail', 'paint'))
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path

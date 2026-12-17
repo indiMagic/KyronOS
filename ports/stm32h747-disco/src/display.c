@@ -30,15 +30,34 @@ uint16_t *port_display_buffer(uint16_t *width, uint16_t *height)
     return buffers[back];
 }
 
+/* Chrom-ART copy of a whole frame (GFX-03). */
+static void copy_frame(const uint16_t *from, uint16_t *to)
+{
+    __HAL_RCC_DMA2D_CLK_ENABLE();
+    DMA2D->CR = DMA2D_M2M;
+    DMA2D->FGMAR = (uint32_t)from;
+    DMA2D->OMAR = (uint32_t)to;
+    DMA2D->FGOR = 0;
+    DMA2D->OOR = 0;
+    DMA2D->FGPFCCR = DMA2D_INPUT_RGB565;
+    DMA2D->OPFCCR = DMA2D_OUTPUT_RGB565;
+    DMA2D->NLR = (WIDTH << DMA2D_NLR_PL_Pos) | HEIGHT;
+    DMA2D->CR |= DMA2D_CR_START;
+    uint32_t start = HAL_GetTick();
+    while ((DMA2D->CR & DMA2D_CR_START) != 0 && HAL_GetTick() - start < 50U) {
+    }
+}
+
 void port_display_present(void)
 {
+    __DSB();
     (void)HAL_LTDC_SetAddress_NoReload(&hlcd_ltdc, (uint32_t)buffers[back], 0);
     (void)HAL_LTDC_Reload(&hlcd_ltdc, LTDC_RELOAD_VERTICAL_BLANKING);
     uint32_t start = HAL_GetTick();
     while ((hlcd_ltdc.Instance->SRCR & LTDC_SRCR_VBR) != 0 && HAL_GetTick() - start < 50U) {
     }
     back ^= 1U;
-    memcpy(buffers[back], buffers[back ^ 1U], WIDTH * HEIGHT * 2U);
+    copy_frame(buffers[back ^ 1U], buffers[back]);
 }
 
 bool port_touch_init(void)
@@ -63,9 +82,8 @@ static void restore_touch_bus(void)
     (void)HAL_I2C_Init(&hbus_i2c4);
 }
 
-bool port_touch(uint16_t *x, uint16_t *y)
+bool port_touch_state(uint16_t *x, uint16_t *y)
 {
-    static bool down;
     TS_State_t state = {0};
 
     if (!__HAL_RCC_I2C4_IS_CLK_ENABLED()) {
@@ -75,13 +93,21 @@ bool port_touch(uint16_t *x, uint16_t *y)
         restore_touch_bus();
         return false;
     }
-    bool pressed = state.TouchDetected != 0;
-    bool is_new = pressed && !down;
-    down = pressed;
-    if (is_new) {
-        *x = (uint16_t)state.TouchX;
-        *y = (uint16_t)(HEIGHT - 1U - state.TouchY); /* the controller counts from the bottom */
+    if (state.TouchDetected == 0) {
+        return false;
     }
+    *x = (uint16_t)state.TouchX;
+    *y = (uint16_t)(HEIGHT - 1U - state.TouchY); /* the controller counts from the bottom */
+    return true;
+}
+
+bool port_touch(uint16_t *x, uint16_t *y)
+{
+    static bool down;
+    bool pressed = port_touch_state(x, y);
+    bool is_new = pressed && !down;
+
+    down = pressed;
     return is_new;
 }
 

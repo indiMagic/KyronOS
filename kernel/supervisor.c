@@ -47,24 +47,37 @@ void kernel_pod_fault_isr(const char *kind, uint32_t address, uint32_t pc)
     os_signal_from_isr(&supervisor_task);
 }
 
-#define TICK_MS 20U
+#define TICK_MS 20U /* input polling and screen refresh */
+#define WAIT_MS 4U  /* wake-up resolution of a sleeping Pod */
+#define HOLD_MS 100U
 
-/* A tap from the touch screen, or "tap X Y" on the developer console. */
-static bool input_tap(int *x, int *y)
+/* Touch state in screen coordinates; "press" counts new touches. */
+static struct {
+    bool down;
+    int x, y;
+    uint32_t press;
+    bool console;        /* held by a developer console command */
+    uint32_t release_at; /* end of a console tap */
+} touch;
+
+static void press(int x, int y)
+{
+    touch.down = true;
+    touch.x = x;
+    touch.y = y;
+    touch.press++;
+}
+
+/* Reads the touch screen and the developer console ("tap X Y", "down X Y", "up").
+ * Returns true if a new touch began. */
+static bool input_poll(void)
 {
     static char line[24];
     static unsigned len;
+    const uint32_t before = touch.press;
     uint16_t tx, ty;
-    int c;
+    int c, x, y;
 
-    if (port_touch(&tx, &ty)) {
-        char text[48];
-        snprintf(text, sizeof text, "Touch at %u, %u", tx, ty);
-        port_log(text);
-        *x = tx;
-        *y = ty;
-        return true;
-    }
     while ((c = port_console_getc()) >= 0) {
         if (c != '\r' && c != '\n') {
             if (len < sizeof line - 1) {
@@ -74,11 +87,51 @@ static bool input_tap(int *x, int *y)
         }
         line[len] = '\0';
         len = 0;
-        if (sscanf(line, "tap %d %d", x, y) == 2) {
-            return true;
+        if (sscanf(line, "tap %d %d", &x, &y) == 2) {
+            press(x, y);
+            touch.console = true;
+            touch.release_at = os_time_ms() + HOLD_MS;
+        } else if (sscanf(line, "down %d %d", &x, &y) == 2) {
+            if (!touch.down) {
+                press(x, y);
+            }
+            touch.x = x;
+            touch.y = y;
+            touch.console = true;
+            touch.release_at = os_time_ms() + 3600000U;
+        } else if (strcmp(line, "up") == 0) {
+            touch.release_at = os_time_ms();
         }
     }
-    return false;
+    if (touch.console) {
+        if ((int32_t)(os_time_ms() - touch.release_at) >= 0) {
+            touch.console = touch.down = false;
+        }
+    } else if (port_touch_state(&tx, &ty)) {
+        if (!touch.down) {
+            press(tx, ty);
+        }
+        touch.x = tx;
+        touch.y = ty;
+    } else {
+        touch.down = false;
+    }
+    return touch.press != before;
+}
+
+/* Set while the finger that started a Pod is still down. */
+static bool launch_touch;
+
+/* The touch state as the running Pod sees it: coordinates within its area. */
+static uint32_t pod_touch(void)
+{
+    const gfx_rect_t area = home_pod_area();
+    int x = touch.x - area.x, y = touch.y - area.y;
+    launch_touch = launch_touch && touch.down;
+    bool down = !launch_touch && touch.down && x >= 0 && y >= 0;
+
+    return ((uint32_t)down << 31) | ((touch.press & 0x7FU) << 24) |
+           ((uint32_t)(x > 0 ? x : 0) << 12) | (uint32_t)(y > 0 ? y : 0);
 }
 
 /* Checks the image in a flash place; NULL if it can be launched. */
@@ -122,7 +175,10 @@ static void run_pod(uint32_t index)
     /* Code stays in flash; only the Pod's RAM area is prepared. */
     const uint32_t ram_given = port_pod_protect(image, h.image_size, h.ram_size);
     memset(ram, 0, ram_given);
-    const kgate_pod_t pod = {name, image, h.image_size, ram, ram_given};
+    static uint32_t touch_word;
+    launch_touch = true; /* the tap that started the Pod is not its own */
+    touch_word = pod_touch();
+    const kgate_pod_t pod = {name, image, h.image_size, ram, ram_given, &touch_word};
 
     snprintf(line, sizeof line, "Starting Pod '%s': code at 0x%08lX, %lu bytes of RAM", name,
              (unsigned long)(uintptr_t)image, (unsigned long)ram_given);
@@ -140,7 +196,7 @@ static void run_pod(uint32_t index)
     bool sleeping = false;
 
     for (;;) {
-        if (os_signal_wait(TICK_MS)) {
+        if (os_signal_wait(sleeping ? WAIT_MS : TICK_MS)) {
             os_task_suspend(&pod_task);
             if (event.fault) {
                 snprintf(line, sizeof line, "Pod '%s' stopped: %s at address 0x%08lX, pc 0x%08lX",
@@ -178,9 +234,10 @@ static void run_pod(uint32_t index)
             break;
         }
         if (now - last_frame >= TICK_MS) {
-            int x, y;
             last_frame = now;
-            if (input_tap(&x, &y) && home_hit_button(x, y)) {
+            bool pressed = input_poll();
+            touch_word = pod_touch();
+            if (pressed && home_hit_button(touch.x, touch.y)) {
                 snprintf(line, sizeof line, "Pod '%s' closed with the Home button", name);
                 port_log(line);
                 break;
@@ -248,9 +305,11 @@ static void supervisor(void *arg)
     port_log("Kernel running; Home is shown");
 
     for (;;) {
-        int x, y;
-        if (input_tap(&x, &y)) {
-            int icon = home_hit_icon(x, y);
+        if (input_poll()) {
+            char text[48];
+            snprintf(text, sizeof text, "Touch at %d, %d", touch.x, touch.y);
+            port_log(text);
+            int icon = home_hit_icon(touch.x, touch.y);
             if (icon >= 0 && (installed & (1U << icon))) {
                 run_pod((uint32_t)icon);
                 show_home();

@@ -24,6 +24,19 @@ Each Pod in `pods/<name>` has a 96x96 `icon.png`, its own place in QSPI flash, a
 and heap sizes (`kyron_add_pod` in its `CMakeLists.txt`). Its code runs from flash; only the stack,
 variables and heap use RAM, and that RAM is erased when the Pod ends for any reason.
 
+| Place | Pod | What it does |
+|---|---|---|
+| 0 | `calculator` | Four-function calculator |
+| 1 | `bricks` (Brick Burst) | Paddle-and-ball game; slide a finger to move the paddle |
+| 2 | `trail` (Neon Trail) | Growing-trail game; tap to the side you want to turn to |
+| 3 | `paint` | Finger painting with colours and brush sizes |
+
+`hello`, `badread`, `spin` and `overflow` are test Pods (places 4 to 7) and are not installed by
+default; install them with `install-pod.ps1 -Pods badread,spin`.
+
+The apps draw with `sdk/gfx/pg.h` (gradients, smooth shapes, own line font): a Pod draws a whole
+frame in its own RAM and hands it to the kernel with one `kg_blit` call.
+
 ## State
 
 | Working | Not built yet |
@@ -32,7 +45,7 @@ variables and heap use RAM, and that RAM is erased when the Pod ends for any rea
 | SDRAM, 800x480 display, touch | `kyron.cfg`, pin manager, Settings Pod |
 | Pods stored in and executed from QSPI flash | LittleFS file system, Pod data storage |
 | Home screen and Home button | Kyron Import, signing, permissions |
-| Native ARM Pods, KGate calls to log, sleep and draw | WebAssembly (WAMR) Pods |
+| Native ARM Pods, KGate calls to log, sleep, draw, copy a frame and read touch | WebAssembly (WAMR) Pods |
 | | KyBoot, updates, ESP32-S3 port |
 
 ## Layout

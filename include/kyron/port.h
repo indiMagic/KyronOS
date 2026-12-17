@@ -31,5 +31,7 @@ uint8_t *port_pod_store(uint32_t index, uint32_t *size);
 /* Lets the Pod task run code (read only) from one flash place and use at least ram_size bytes
  * of the Pod RAM; returns how many bytes it can use. code NULL removes all Pod access. */
 uint32_t port_pod_protect(const void *code, uint32_t code_size, uint32_t ram_size);
+/* True while the screen is touched, with the position. */
+bool port_touch_state(uint16_t *x, uint16_t *y);
 
 #endif

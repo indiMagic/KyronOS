@@ -45,3 +45,13 @@ int32_t kg_draw_text(int x, int y, const char *text, uint32_t len, uint16_t colo
 
     return (int32_t)kg_call(KG_CALL_TEXT, (uint32_t)&d, 0);
 }
+
+uint32_t kg_touch(void)          { return kg_call(KG_CALL_TOUCH, 0, 0); }
+
+int32_t kg_blit(int x, int y, int w, int h, const uint16_t *pixels, int stride)
+{
+    const kg_blit_t b = {(int16_t)x, (int16_t)y, (int16_t)w, (int16_t)h, (uint16_t)stride, 0,
+                         (uint32_t)pixels};
+
+    return (int32_t)kg_call(KG_CALL_BLIT, (uint32_t)&b, 0);
+}

@@ -1,6 +1,7 @@
 #include "graphics.h"
 
 #include <stdbool.h>
+#include <stdint.h>
 
 #include "font/fonts.h"
 #include "kyron/port.h"
@@ -51,6 +52,38 @@ void gfx_image(int x, int y, int w, int h, const uint16_t *pixels)
             gfx_fill(screen, (gfx_rect_t){x + col, y + row, 1, 1}, pixels[row * w + col]);
         }
     }
+}
+
+/* Word copies: the C library's small memcpy moves one byte at a time. */
+static void copy_row(uint16_t *to, const uint16_t *from, int count)
+{
+    if (count > 0 && ((uintptr_t)to & 2U) != 0) {
+        *to++ = *from++;
+        count--;
+    }
+    if (((uintptr_t)from & 2U) == 0) {
+        for (; count >= 2; count -= 2, to += 2, from += 2) {
+            *(uint32_t *)(void *)to = *(const uint32_t *)(const void *)from;
+        }
+    }
+    while (count-- > 0) {
+        *to++ = *from++;
+    }
+}
+
+void gfx_blit(gfx_rect_t clip, int x, int y, int w, int h, int stride, const uint16_t *pixels)
+{
+    uint16_t width, height;
+    uint16_t *buffer = port_display_buffer(&width, &height);
+    int x0 = max_of(max_of(x, clip.x), 0);
+    int y0 = max_of(max_of(y, clip.y), 0);
+    int x1 = min_of(min_of(x + w, clip.x + clip.w), width);
+    int y1 = min_of(min_of(y + h, clip.y + clip.h), height);
+
+    for (int row = y0; row < y1; row++) {
+        copy_row(buffer + row * width + x0, pixels + (row - y) * stride + (x0 - x), x1 - x0);
+    }
+    dirty = true;
 }
 
 int gfx_text_width(int len, int large)
