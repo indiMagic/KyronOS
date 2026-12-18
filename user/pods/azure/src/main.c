@@ -152,6 +152,16 @@ static void connection(const kg_chip_t *chip)
 #define T_MIN 20.0f /* the dial runs from 20 C to 60 C */
 #define T_MAX 60.0f
 
+/* Theme: white everywhere, a black dial with an orange level, orange for what is live. */
+#define PAGE PG_WHITE
+#define INK PG_RGB(24, 24, 26)
+#define MUTED PG_RGB(118, 118, 124)
+#define LINE PG_RGB(214, 214, 219)
+#define TRACK PG_RGB(226, 226, 230)
+#define ORANGE PG_RGB(255, 120, 0)
+#define CARD_TOP PG_RGB(246, 246, 248)
+#define CARD_BOTTOM PG_RGB(238, 238, 241)
+
 static uint16_t mix(uint16_t a, uint16_t b, int part) /* part 0..256 of b */
 {
     const int ar = (a >> 11) << 3, ag = ((a >> 5) & 63) << 2, ab = (a & 31) << 3;
@@ -228,23 +238,26 @@ static void draw_dial(float fraction, uint16_t track, uint16_t bright)
         pg_line(px, py, x, y, 12.0f, at <= lit ? bright : track);
         px = x, py = y;
     }
-    if (fraction > 0.0f) { /* the marker */
+    if (fraction > 0.0f) { /* the marker: an orange ring with a white centre */
         dial_point(lit < total ? lit : total, &x, &y);
-        pg_glow(x, y, 26.0f, bright, 160);
-        pg_circle(x, y, 13.0f, PG_WHITE, 255);
+        pg_circle(x, y, 15.0f, INK, 255);
+        pg_circle(x, y, 12.0f, bright, 255);
+        pg_circle(x, y, 6.0f, PG_WHITE, 255);
     }
 }
 
 static void card(int x, int y, int w, int h, const char *label)
 {
-    pg_round(x, y, w, h, 28, PG_RGB(34, 34, 36), PG_RGB(22, 22, 24), 255);
-    pg_text(x + 18, y + 18, 14, PG_GREY, label);
+    pg_round(x, y + 2, w, h, 28, TRACK, TRACK, 255);
+    pg_round(x, y, w, h, 28, LINE, LINE, 255);
+    pg_round(x + 1, y + 1, w - 2, h - 2, 27, PG_WHITE, PG_WHITE, 255);
+    pg_text(x + 18, y + 18, 14, MUTED, label);
 }
 
 static void value_text(int x, int y, int size, uint16_t color, const char *number, int unit_size, const char *unit)
 {
     pg_text(x, y, size, color, number);
-    pg_text(x + pg_text_width(size, number) + 6, y + size - unit_size, unit_size, PG_GREY, unit);
+    pg_text(x + pg_text_width(size, number) + 6, y + size - unit_size, unit_size, MUTED, unit);
 }
 
 static void draw(const kg_chip_t *chip, float celsius, bool fahrenheit, uint32_t last_message_at)
@@ -252,45 +265,45 @@ static void draw(const kg_chip_t *chip, float celsius, bool fahrenheit, uint32_t
     char text[64];
     const int warm = (int)((celsius - 32.0f) * 256.0f / 18.0f); /* blue at 32 C and below, orange from 50 C */
     const int heat = warm < 0 ? 0 : warm > 256 ? 256 : warm;
-    const uint16_t accent = mix(PG_BLUE, PG_ORANGE, heat);
-    const uint16_t top = mix(PG_RGB(18, 52, 104), PG_RGB(120, 56, 12), heat);
-    const uint16_t bottom = mix(PG_RGB(8, 22, 52), PG_RGB(60, 24, 6), heat);
+    const uint16_t accent = mix(PG_RGB(255, 172, 56), PG_RGB(255, 96, 0), heat); /* amber to deep orange as it warms */
 
-    pg_background(PG_BLACK, PG_BLACK);
+    pg_background(PAGE, PAGE);
 
-    /* The big tile. */
-    pg_round(TILE_X, TILE_Y, TILE_S, TILE_S, 64, top, bottom, 255);
+    /* The big tile: white, with a thin outline and a hint of shadow. */
+    pg_round(TILE_X, TILE_Y + 3, TILE_S, TILE_S, 64, TRACK, TRACK, 255);
+    pg_round(TILE_X, TILE_Y, TILE_S, TILE_S, 64, LINE, LINE, 255);
+    pg_round(TILE_X + 1, TILE_Y + 1, TILE_S - 2, TILE_S - 2, 63, PG_WHITE, PG_WHITE, 255);
     float fraction = (celsius - T_MIN) / (T_MAX - T_MIN);
     fraction = fraction < 0.0f ? 0.0f : fraction > 1.0f ? 1.0f : fraction;
-    draw_dial(fraction, mix(bottom, PG_WHITE, 46), mix(accent, PG_WHITE, 120));
+    draw_dial(fraction, INK, accent);
 
-    pg_text_centred((int)CX, 92, 14, mix(top, PG_WHITE, 170), "CHIP TEMPERATURE");
+    pg_text_centred((int)CX, 92, 14, MUTED, "CHIP TEMPERATURE");
     const float shown = fahrenheit ? celsius * 9.0f / 5.0f + 32.0f : celsius;
     const int tenths = (int)(shown * 10.0f + (shown < 0 ? -0.5f : 0.5f));
     snprintf(text, sizeof text, "%d.%d", tenths / 10, (tenths < 0 ? -tenths : tenths) % 10);
     const int width = pg_text_width(84, text);
     const int left = (int)CX - (width + 36) / 2;
-    pg_text(left, 124, 84, PG_WHITE, text);
+    pg_text(left, 124, 84, INK, text);
     const int ux = left + width + 8; /* the degree sign, then the unit */
-    pg_circle((float)ux + 7, 140, 7, PG_WHITE, 255);
-    pg_circle((float)ux + 7, 140, 3.5f, mix(top, bottom, 128), 255);
-    pg_text(ux, 156, 28, PG_WHITE, fahrenheit ? "F" : "C");
-    pg_text_centred((int)CX, 232, 22, mix(accent, PG_WHITE, 150), celsius < 40.0f ? "Cool" : celsius < 50.0f ? "Warm" : "Hot");
+    pg_circle((float)ux + 7, 140, 7, INK, 255);
+    pg_circle((float)ux + 7, 140, 3.5f, PG_WHITE, 255);
+    pg_text(ux, 156, 28, INK, fahrenheit ? "F" : "C");
+    pg_text_centred((int)CX, 232, 22, ORANGE, celsius < 40.0f ? "Cool" : celsius < 50.0f ? "Warm" : "Hot");
 
     if (cloud == CLOUD_ONLINE) {
         const uint32_t ago = (kg_time_ms() - last_send) / 1000U;
         snprintf(text, sizeof text, "Sent %lu - %lus ago", (unsigned long)sent_count, (unsigned long)ago);
     } else {
-        snprintf(text, sizeof text, "Not sent yet");
+        snprintf(text, sizeof text, "Not connected");
     }
-    pg_text_centred((int)CX, 284, 16, mix(top, PG_WHITE, 200), sent_count > 0 || cloud == CLOUD_ONLINE ? text : "Not connected");
+    pg_text_centred((int)CX, 284, 16, MUTED, text);
     uint32_t count;
     const char *message = mqtt_last_message(&count);
     if (count > 0 && kg_time_ms() - last_message_at < 20000U) { /* a message from the cloud */
-        const int w = pg_text_width(17, message) + 40;
+        const int w = pg_text_width(16, message) + 40;
         const int mw = w > 300 ? 300 : w;
-        pg_round((int)CX - mw / 2, 318, mw, 32, 16, PG_WHITE, PG_WHITE, 235);
-        pg_text_centred((int)CX, 325, 16, PG_RGB(20, 40, 80), message);
+        pg_round((int)CX - mw / 2, 318, mw, 32, 16, ORANGE, ORANGE, 255);
+        pg_text_centred((int)CX, 325, 16, PG_WHITE, message);
     }
 
     /* The four cards. */
@@ -298,45 +311,44 @@ static void draw(const kg_chip_t *chip, float celsius, bool fahrenheit, uint32_t
 
     card(x1, y1, w, h, "SUPPLY");
     snprintf(text, sizeof text, "%lu.%02lu", (unsigned long)(chip->supply_mv / 1000U), (unsigned long)(chip->supply_mv % 1000U / 10U));
-    value_text(x1 + 18, y1 + 60, 36, PG_WHITE, text, 15, "V");
-    pg_round(x1 + 18, y1 + h - 44, w - 36, 10, 5, PG_RAISED, PG_RAISED, 255);
+    value_text(x1 + 18, y1 + 60, 36, INK, text, 15, "V");
+    pg_round(x1 + 18, y1 + h - 44, w - 36, 10, 5, TRACK, TRACK, 255);
     int bar = (int)(((int)chip->supply_mv - 3000) * (w - 36) / 600);
     bar = bar < 10 ? 10 : bar > w - 36 ? w - 36 : bar;
-    pg_round(x1 + 18, y1 + h - 44, bar, 10, 5, PG_GREEN, PG_GREEN, 255);
-    pg_text(x1 + 18, y1 + h - 26, 13, PG_GREY, "3.0 V       3.6 V");
+    pg_round(x1 + 18, y1 + h - 44, bar, 10, 5, ORANGE, ORANGE, 255);
+    pg_text(x1 + 18, y1 + h - 26, 13, MUTED, "3.0 V       3.6 V");
 
     card(x2, y1, w, h, "UPTIME");
     const uint32_t up = kg_time_ms() / 1000U;
     if (up >= 3600U) {
         snprintf(text, sizeof text, "%lu:%02lu", (unsigned long)(up / 3600U), (unsigned long)(up / 60U % 60U));
-        value_text(x2 + 18, y1 + 60, 36, PG_WHITE, text, 15, "h");
+        value_text(x2 + 18, y1 + 60, 36, INK, text, 15, "h");
     } else {
         snprintf(text, sizeof text, "%lu:%02lu", (unsigned long)(up / 60U), (unsigned long)(up % 60U));
-        value_text(x2 + 18, y1 + 60, 36, PG_WHITE, text, 15, "min");
+        value_text(x2 + 18, y1 + 60, 36, INK, text, 15, "min");
     }
-    pg_text(x2 + 18, y1 + h - 30, 15, PG_GREY, clock_set ? "clock synced" : "clock not set");
+    pg_text(x2 + 18, y1 + h - 30, 15, MUTED, clock_set ? "clock synced" : "clock not set");
 
     card(x1, y2, w, h, "CLOUD");
-    const uint16_t dot = cloud == CLOUD_ONLINE ? PG_GREEN : cloud == CLOUD_RETRY ? PG_RED : PG_ORANGE;
-    pg_glow(x1 + 28, y2 + 78, 18, dot, 120);
-    pg_circle(x1 + 28, y2 + 78, 7, dot, 255);
-    pg_text(x1 + 46, y2 + 66, 24, PG_WHITE, cloud == CLOUD_ONLINE ? "Online" : cloud == CLOUD_RETRY ? "Retry" : "Wait");
-    pg_text(x1 + 18, y2 + 112, 14, PG_GREY, "Azure IoT Hub");
+    const uint16_t dot = cloud == CLOUD_ONLINE ? PG_GREEN : cloud == CLOUD_RETRY ? PG_RED : ORANGE;
+        pg_circle(x1 + 28, y2 + 78, 7, dot, 255);
+    pg_text(x1 + 46, y2 + 66, 24, INK, cloud == CLOUD_ONLINE ? "Online" : cloud == CLOUD_RETRY ? "Retry" : "Wait");
+    pg_text(x1 + 18, y2 + 112, 14, MUTED, "Azure IoT Hub");
     snprintf(text, sizeof text, "%lu messages", (unsigned long)sent_count);
-    pg_text(x1 + 18, y2 + 134, 15, PG_WHITE, text);
+    pg_text(x1 + 18, y2 + 134, 15, INK, text);
     snprintf(text, sizeof text, "every %lu s", (unsigned long)(SEND_EVERY_MS / 1000U));
-    pg_text(x1 + 18, y2 + 156, 14, PG_GREY, text);
+    pg_text(x1 + 18, y2 + 156, 14, MUTED, text);
 
     card(x2, y2, w, h, "ETHERNET");
     if (network_ready) {
         snprintf(text, sizeof text, "%lu", (unsigned long)net.speed_mbit);
-        value_text(x2 + 18, y2 + 60, 36, PG_WHITE, text, 14, "Mbit/s");
+        value_text(x2 + 18, y2 + 60, 36, INK, text, 14, "Mbit/s");
         snprintf(text, sizeof text, "%u.%u.%u.%u", (unsigned)(net.ip & 255U), (unsigned)((net.ip >> 8) & 255U),
                  (unsigned)((net.ip >> 16) & 255U), (unsigned)(net.ip >> 24));
-        pg_text(x2 + 18, y2 + 130, 14, PG_WHITE, text);
-        pg_text(x2 + 18, y2 + 154, 14, PG_GREY, "from DHCP");
+        pg_text(x2 + 18, y2 + 130, 14, INK, text);
+        pg_text(x2 + 18, y2 + 154, 14, MUTED, "from DHCP");
     } else {
-        pg_text(x2 + 18, y2 + 64, 22, PG_ORANGE, net.state == KG_NET_LINK ? "No address" : "No cable");
+        pg_text(x2 + 18, y2 + 64, 22, ORANGE, net.state == KG_NET_LINK ? "No address" : "No cable");
     }
     pg_show();
 }
