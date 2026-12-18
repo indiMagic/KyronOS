@@ -20,7 +20,7 @@
 #define BUTTON_H 56
 #define DEPTH 8
 #define NONE 0xFFFFFFFFU
-#define MAX_BLOCKS 256U /* flash blocks of the Pod area */
+#define MAX_BLOCKS 1024U /* flash blocks of the Pod area */
 #define MAX_ITEMS 500U /* items of one folder that are looked at */
 #define MAX_PLACES 64U /* Pods listed for removal */
 #define MAX_SHOWN 128 /* folders and files listed in one folder */
@@ -33,7 +33,9 @@
 #define BLUE  GFX_RGB(10, 132, 255)
 #define RED   GFX_RGB(215, 50, 40)
 
-typedef enum { MENU, REMOVE_LIST, REMOVE_ASK, SOURCES, BROWSE, INSTALL_ASK, MESSAGE } screen_t;
+typedef enum {
+    MENU, REMOVE_LIST, REMOVE_ASK, SOURCES, BROWSE, INSTALL_ASK, MESSAGE, ERASE_ASK, ERASE_SURE
+} screen_t;
 
 static screen_t screen, after; /* "after" follows a message */
 static bool dirty;
@@ -58,7 +60,15 @@ static int depth;
 static fat_entry_t shown[MAX_SHOWN];
 static int shown_count;
 
-static uint32_t image_size;
+static uint32_t image_size;  /* bytes to be written */
+static uint32_t staged_size; /* bytes of the file in the staging area */
+
+#define MOVES_MAX 32U
+typedef struct {
+    uint32_t from, to; /* blocks */
+} move_t;
+static move_t moves[MOVES_MAX];
+static uint32_t move_count;
 static char line1[96], line2[96];
 
 /* ---- Pods in flash ---- */
@@ -104,7 +114,7 @@ static uint32_t pod_blocks(uint32_t index)
         h.image_size > room) {
         return 1; /* damaged: it can still be removed */
     }
-    return kpod_span(h.image_size, block_size()) / block_size();
+    return kpod_span(kpod_stored_size(image, room), block_size()) / block_size();
 }
 
 static void find_pods(void)
@@ -142,8 +152,7 @@ static bool fits(uint32_t index, uint32_t size, uint32_t own)
     const uint32_t blocks = kpod_span(size, block) / block;
     const uint32_t own_blocks = own != NONE ? pod_blocks(own) : 0U;
 
-    if (size > count * block || !kpod_placed_ok(index * block, size, block) ||
-        index + blocks > count) {
+    if (size > count * block || index + blocks > count) {
         return false;
     }
     for (uint32_t i = index; i < index + blocks; i++) {
@@ -176,12 +185,9 @@ static void find_room(void)
     }
     free_bytes = free_count * block;
     largest_free = 0;
-    for (uint32_t blocks = free_count; blocks > 0 && largest_free == 0; blocks--) {
-        for (uint32_t i = 0; i + blocks <= count && largest_free == 0; i++) {
-            if (fits(i, blocks * block, NONE)) {
-                largest_free = blocks * block;
-            }
-        }
+    for (uint32_t i = 0, run = 0; i < count; i++) {
+        run = free_block[i] ? run + 1U : 0U;
+        largest_free = run * block > largest_free ? run * block : largest_free;
     }
     char line[96];
     snprintf(line, sizeof line, "Menu: %lu KB free for apps, largest that fits %lu KB",
@@ -253,6 +259,139 @@ static void list_folder(void)
 }
 
 static void draw(void);
+
+/* ---- Making room: moving installed Pods so that the free blocks come together ---- */
+
+/* Bytes of the Pod at "index" if it can be moved to another place, else 0. It needs its
+ * address table, which tells what to change, and must fit the buffer it passes through. */
+static uint32_t movable_size(uint32_t index, uint32_t buffer)
+{
+    uint32_t room;
+    const uint8_t *image = port_pod_store(index, &room);
+    kpod_header_t h;
+
+    memcpy(&h, image, sizeof h);
+    if (h.magic != KPOD_MAGIC || h.flash_addr != (uint32_t)(uintptr_t)image ||
+        h.image_size < sizeof h || h.image_size > room) {
+        return 0;
+    }
+    const uint32_t size = kpod_stored_size(image, room);
+    return size > h.image_size && size <= buffer ? size : 0U;
+}
+
+/* The moves that free "need" blocks starting at "window", with each destination free and apart
+ * from what is moved, so that a Pod is always whole somewhere. Returns the blocks to be moved,
+ * or NONE if it cannot be done there. Needs find_pods() and find_room() first. */
+static uint32_t plan_window(uint32_t window, uint32_t need, uint32_t buffer, move_t *list,
+                            uint32_t *count)
+{
+    static bool empty[MAX_BLOCKS], own[MAX_BLOCKS], done[MAX_PLACES];
+    const uint32_t blocks = port_pod_store_count();
+    uint32_t cost = 0;
+
+    memcpy(empty, free_block, sizeof empty);
+    memset(own, 0, sizeof own);
+    memset(done, 0, sizeof done);
+    for (uint32_t p = 0; p < place_count; p++) {
+        for (uint32_t i = places[p], n = pod_blocks(i); n > 0 && i < blocks; i++, n--) {
+            own[i] = true;
+        }
+    }
+    for (uint32_t i = window; i < window + need; i++) {
+        if (!free_block[i] && !own[i]) {
+            return NONE; /* something that is not a Pod is here */
+        }
+    }
+    *count = 0;
+    for (;;) {
+        uint32_t next = NONE, length = 0; /* the largest Pod still in the window */
+        for (uint32_t p = 0; p < place_count; p++) {
+            const uint32_t n = pod_blocks(places[p]);
+            if (!done[p] && places[p] < window + need && places[p] + n > window && n > length) {
+                next = p;
+                length = n;
+            }
+        }
+        if (next == NONE) {
+            return cost;
+        }
+        const uint32_t from = places[next];
+        uint32_t to = NONE;
+        for (uint32_t i = 0, run = 0; i < blocks && to == NONE; i++) {
+            const bool outside = i < window || i >= window + need;
+            run = empty[i] && outside ? run + 1U : 0U;
+            to = run == length ? i + 1U - length : NONE;
+        }
+        if (to == NONE || *count == MOVES_MAX || movable_size(from, buffer) == 0) {
+            return NONE;
+        }
+        for (uint32_t i = 0; i < length; i++) {
+            empty[to + i] = false;
+            empty[from + i] = true;
+        }
+        list[(*count)++] = (move_t){from, to};
+        done[next] = true;
+        cost += length;
+    }
+}
+
+/* Chooses the place for "need" blocks that takes the least moving; NONE if there is none. */
+static uint32_t plan_room(uint32_t need, uint32_t buffer)
+{
+    move_t list[MOVES_MAX];
+    uint32_t best = NONE, best_cost = NONE, count = 0;
+    const uint32_t blocks = port_pod_store_count();
+
+    move_count = 0;
+    if (need == 0 || need > free_bytes / block_size()) {
+        return NONE;
+    }
+    for (uint32_t window = 0; window + need <= blocks; window++) {
+        const uint32_t cost = plan_window(window, need, buffer, list, &count);
+        if (cost < best_cost) {
+            best = window;
+            best_cost = cost;
+            move_count = count;
+            memcpy(moves, list, count * sizeof list[0]);
+        }
+    }
+    return best;
+}
+
+/* Copies a Pod to free blocks, and only when that copy has been checked erases the old one. */
+static bool move_pod(const move_t *move, uint8_t *buffer, uint32_t buffer_size)
+{
+    uint32_t room, ram_size;
+    uint8_t *ram;
+    const uint8_t *from = port_pod_store(move->from, &room);
+    const uint32_t size = movable_size(move->from, buffer_size);
+    const uint8_t *to = port_pod_store(move->to, &room);
+
+    if (size == 0 || size > room) {
+        return false;
+    }
+    memcpy(buffer, from, size);
+    if (kpod_relocate(buffer, size, (uint32_t)(uintptr_t)to) != NULL) {
+        return false;
+    }
+    port_pod_memory(&ram, &ram_size);
+    const kpod_limits_t limits = {(uint32_t)(uintptr_t)to, room, (uint32_t)(uintptr_t)ram, ram_size,
+                                  port_pod_arch(), block_size(), move->to * block_size()};
+    return kpod_check(buffer, &limits) == NULL && port_pod_store_write(move->to, buffer, size) &&
+           port_pod_store_erase(move->from);
+}
+
+/* The part of the staging area after the new file, through which Pods are moved. */
+static uint8_t *move_buffer(uint32_t *size)
+{
+    uint8_t *stage;
+    uint32_t stage_size;
+
+    port_staging(&stage, &stage_size);
+    const uint32_t used = (staged_size + 15U) & ~15U;
+    *size = used < stage_size ? stage_size - used : 0U;
+    return stage + used;
+}
 
 /* ---- Actions ---- */
 
@@ -337,20 +476,29 @@ static void open_file(const fat_entry_t *file)
     h.name[KPOD_NAME_LEN - 1] = '\0';
     previous = installed_as(h.name);
     find_room();
+    /* With its address table, which is kept too so that the Pod can be moved later. */
+    const uint32_t stored = kpod_stored_size(stage, file_size);
     uint32_t index = NONE;
-    if (previous != NONE && fits(previous, h.image_size, previous)) {
+    staged_size = file_size;
+    move_count = 0;
+    if (previous != NONE && fits(previous, stored, previous)) {
         index = previous; /* replace the older copy where it is */
-    } else if (linked < count && fits(linked, h.image_size, NONE)) {
+    } else if (linked < count && fits(linked, stored, NONE)) {
         index = linked;
     } else {
         for (uint32_t i = 0; i < count && index == NONE; i++) {
-            index = fits(i, h.image_size, NONE) ? i : NONE;
+            index = fits(i, stored, NONE) ? i : NONE;
         }
+    }
+    if (index == NONE) { /* no gap is large enough: perhaps they are together */
+        uint32_t buffer_size;
+        (void)move_buffer(&buffer_size);
+        index = plan_room(kpod_span(stored, block) / block, buffer_size);
     }
     if (index == NONE) {
         char amount[16], why[64];
-        size_text(amount, sizeof amount, largest_free);
-        snprintf(why, sizeof why, "Too big: the largest that fits now is %s", amount);
+        size_text(amount, sizeof amount, free_bytes);
+        snprintf(why, sizeof why, "Not enough room: %s free. Remove an app.", amount);
         message(file->name, why, BROWSE);
         return;
     }
@@ -368,10 +516,11 @@ static void open_file(const fat_entry_t *file)
         return;
     }
     chosen = index;
-    image_size = h.image_size;
+    image_size = stored;
     snprintf(line1, sizeof line1, "Install %.31s?", h.name);
-    snprintf(line2, sizeof line2, "%lu KB.%s", (unsigned long)(image_size + 1023) / 1024,
-             previous != NONE ? " It replaces the installed one." : "");
+    snprintf(line2, sizeof line2, "%lu KB.%s%s", (unsigned long)(h.image_size + 1023) / 1024,
+             previous != NONE ? " It replaces the installed one." : "",
+             move_count != 0 ? " Apps will be moved to make room." : "");
     show(INSTALL_ASK);
 }
 
@@ -381,9 +530,24 @@ static void install(void)
     uint32_t stage_size;
     char name[KPOD_NAME_LEN] = "";
 
+    port_staging(&stage, &stage_size);
+    for (uint32_t i = 0; i < move_count; i++) {
+        uint32_t buffer_size;
+        uint8_t *buffer = move_buffer(&buffer_size);
+        (void)pod_name(moves[i].from, name);
+        message("Making room, do not switch off", name, MENU);
+        draw();
+        if (!move_pod(&moves[i], buffer, buffer_size)) {
+            port_log("Menu: an app could not be moved");
+            message("Install failed", "An app could not be moved. Nothing is lost.", MENU);
+            return;
+        }
+        port_log("Menu: Pod moved");
+        previous = previous == moves[i].from ? moves[i].to : previous;
+    }
+    name[0] = '\0';
     message("Installing...", "Do not switch off.", MENU);
     draw();
-    port_staging(&stage, &stage_size);
     const bool ok = port_pod_store_write(chosen, stage, image_size);
     if (ok && previous != NONE && previous != chosen) {
         (void)port_pod_store_erase(previous); /* the older copy, only once the new one is in */
@@ -404,6 +568,29 @@ static void remove_pod(void)
     port_log(ok ? "Menu: Pod removed" : "Menu: remove failed");
     message(ok ? name : "Remove failed", ok ? "Removed." : "The flash place was not erased.",
             REMOVE_LIST);
+}
+
+/* Erases the whole external flash: apps, files, settings and anything else on it. */
+static void erase_all(void)
+{
+    const uint32_t count = port_flash_blocks();
+    bool ok = count != 0;
+    char progress[32];
+
+    port_log("Menu: erasing all external flash");
+    for (uint32_t i = 0; ok && i < count; i++) {
+        if (i % 8U == 0) {
+            snprintf(progress, sizeof progress, "%lu%% done", (unsigned long)(i * 100U / count));
+            message("Erasing...", progress, MENU);
+            draw();
+        }
+        ok = port_flash_erase_block(i);
+    }
+    find_pods();
+    find_room();
+    port_log(ok ? "Menu: external flash erased" : "Menu: erase failed");
+    message(ok ? "Erased" : "Erase failed",
+            ok ? "Restart the board, then install your apps." : "Try again.", MENU);
 }
 
 /* ---- Screens ---- */
@@ -493,7 +680,8 @@ static void button(int x, const char *label, uint16_t color)
 static void draw(void)
 {
     static const char *const titles[] = {"Menu", "Uninstall", "Uninstall", "Install from",
-                                         "Choose a Pod", "Install", "Menu"};
+                                         "Choose a Pod", "Install", "Menu",
+                                         "Erase all", "Erase all"};
     const gfx_rect_t all = gfx_screen();
 
     if (!dirty) {
@@ -511,15 +699,16 @@ static void draw(void)
     case MENU:
         row(0, "Install", "from SD card or USB drive", GREY);
         row(1, "Uninstall", "remove an app", GREY);
+        row(2, "Erase all", "apps, files and settings", RED);
         {
             char amount[16], whole[16], line[64];
             size_text(amount, sizeof amount, free_bytes);
             size_text(whole, sizeof whole, port_pod_store_count() * block_size());
             snprintf(line, sizeof line, "%s free of %s for apps", amount, whole);
-            centred(all.w / 2, 210, line, INK, 1);
+            centred(all.w / 2, 260, line, INK, 1);
             size_text(amount, sizeof amount, largest_free);
             snprintf(line, sizeof line, "Largest app that fits now: %s", amount);
-            centred(all.w / 2, 250, line, GREY, 0);
+            centred(all.w / 2, 300, line, GREY, 0);
         }
         break;
     case REMOVE_LIST: {
@@ -557,6 +746,19 @@ static void draw(void)
         button(130, "Cancel", GREY);
         button(430, screen == REMOVE_ASK ? "Remove" : "Install",
                screen == REMOVE_ASK ? RED : BLUE);
+        break;
+    case ERASE_ASK:
+        centred(all.w / 2, 140, "Erase the whole external flash?", INK, 1);
+        centred(all.w / 2, 200, "All apps, saved files, settings and any other data on it", GREY, 0);
+        centred(all.w / 2, 230, "are removed. This cannot be undone.", GREY, 0);
+        button(130, "Cancel", GREY);
+        button(430, "Continue", RED);
+        break;
+    case ERASE_SURE: /* the buttons change sides, so that a double tap does not erase */
+        centred(all.w / 2, 140, "Are you sure?", INK, 1);
+        centred(all.w / 2, 200, "It takes several minutes. Do not switch off.", GREY, 0);
+        button(130, "Erase all", RED);
+        button(430, "Cancel", GREY);
         break;
     case MESSAGE:
         centred(all.w / 2, 160, line1, INK, 1);
@@ -631,6 +833,8 @@ bool manage_tap(int x, int y)
         } else if (item == 1) {
             remove_scroll = 0;
             go(REMOVE_LIST);
+        } else if (item == 2) {
+            show(ERASE_ASK);
         }
         break;
     case REMOVE_LIST: {
@@ -658,6 +862,20 @@ bool manage_tap(int x, int y)
                 browse_scroll = 0;
                 go(BROWSE);
             }
+        }
+        break;
+    case ERASE_ASK:
+        if (buttons && x >= 130 && x < 370) {
+            go(MENU);
+        } else if (buttons && x >= 430 && x < 670) {
+            show(ERASE_SURE);
+        }
+        break;
+    case ERASE_SURE:
+        if (buttons && x >= 130 && x < 370) {
+            erase_all();
+        } else if (buttons && x >= 430 && x < 670) {
+            go(MENU);
         }
         break;
     case REMOVE_ASK:

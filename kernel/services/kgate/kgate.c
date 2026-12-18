@@ -5,8 +5,10 @@
 
 #include "graphics.h"
 #include "home.h"
+#include "media.h"
 #include "embrin/kgate.h"
 #include "embrin/port.h"
+#include "files.h"
 #include "os.h"
 #include "pod_image.h"
 
@@ -22,6 +24,9 @@ static const uint8_t *pod_ptr(const kgate_pod_t *pod, uint32_t ptr, uint32_t len
     }
     if (kpod_range_ok(ptr, len, (uint32_t)(uintptr_t)pod->frame, pod->frame_size)) {
         return pod->frame + (ptr - (uint32_t)(uintptr_t)pod->frame);
+    }
+    if (kpod_range_ok(ptr, len, (uint32_t)(uintptr_t)pod->big, *pod->big_open)) {
+        return pod->big + (ptr - (uint32_t)(uintptr_t)pod->big);
     }
     if (kpod_range_ok(ptr, len, (uint32_t)(uintptr_t)pod->code, pod->code_size)) {
         return pod->code + (ptr - (uint32_t)(uintptr_t)pod->code);
@@ -135,9 +140,206 @@ static int32_t pod_io(const kgate_pod_t *pod, uint32_t ptr)
             !kpod_range_ok(r.rx, r.rx_len, (uint32_t)(uintptr_t)pod->ram, pod->ram_size)) {
             return -1;
         }
-        rx = pod->ram + (r.rx - (uint32_t)(uintptr_t)pod->ram);
+        rx = (uint8_t *)pod->ram + (r.rx - (uint32_t)(uintptr_t)pod->ram);
     }
     return port_io(r.op, r.channel, r.arg, tx, tx != NULL ? r.tx_len : 0U, rx, r.rx_len);
+}
+
+/* What a file call reads or writes passes through here: the flash, where the Pod's constants
+ * are, cannot be read while it is being written. */
+static uint8_t file_data[KG_FILE_MAX];
+
+static int32_t pod_file(const kgate_pod_t *pod, uint32_t ptr)
+{
+    const uint8_t *arg = pod_ptr(pod, ptr, sizeof(kg_file_t));
+    char name[KG_FILE_NAME_MAX + 1U] = "";
+    kg_file_t r;
+
+    if (arg == NULL) {
+        return KG_ERR_FILE;
+    }
+    memcpy(&r, arg, sizeof r);
+    if (r.op != KG_FILE_LIST && r.op != KG_FILE_ROOM) {
+        const uint8_t *given = r.name_len <= KG_FILE_NAME_MAX
+                                   ? pod_ptr(pod, r.name, r.name_len) : NULL;
+        if (given == NULL) {
+            return KG_ERR_NAME;
+        }
+        memcpy(name, given, r.name_len);
+        if (strlen(name) != r.name_len) {
+            return KG_ERR_NAME;
+        }
+    }
+    /* The kernel writes results only into the Pod's RAM (GATE-04). */
+    const bool returns = r.op == KG_FILE_READ || r.op == KG_FILE_LIST;
+    if (returns && (r.len > KG_FILE_MAX ||
+                    !kpod_range_ok(r.buf, r.len, (uint32_t)(uintptr_t)pod->ram, pod->ram_size))) {
+        return KG_ERR_FILE;
+    }
+    uint8_t *out = returns ? (uint8_t *)pod->ram + (r.buf - (uint32_t)(uintptr_t)pod->ram) : NULL;
+    if (r.op == KG_FILE_WRITE || r.op == KG_FILE_SAVE) {
+        const uint8_t *data = r.len <= KG_FILE_MAX ? pod_ptr(pod, r.buf, r.len) : NULL;
+        if (data == NULL) {
+            return KG_ERR_FILE;
+        }
+        memcpy(file_data, data, r.len);
+    }
+    switch (r.op) {
+    case KG_FILE_READ: {
+        const int32_t n = files_read(pod->name, name, r.offset, file_data, r.len);
+        if (n > 0) {
+            memcpy(out, file_data, (uint32_t)n);
+        }
+        return n;
+    }
+    case KG_FILE_WRITE:
+        return files_write(pod->name, name, r.offset, file_data, r.len);
+    case KG_FILE_SAVE:
+        return files_save(pod->name, name, file_data, r.len);
+    case KG_FILE_SIZE:
+        return files_size(pod->name, name);
+    case KG_FILE_REMOVE:
+        return files_remove(pod->name, name);
+    case KG_FILE_LIST: {
+        char found[FILES_NAME_MAX + 1U];
+        const int32_t n = files_list(pod->name, r.offset, found);
+        if (n >= 0) {
+            if (r.len <= (uint32_t)n) {
+                return KG_ERR_FILE;
+            }
+            memcpy(out, found, (uint32_t)n + 1U);
+        }
+        return n;
+    }
+    case KG_FILE_ROOM:
+        return files_room();
+    default:
+        return KG_ERR_FILE;
+    }
+}
+
+/* Movie files on a card or drive. The kernel writes only into the Pod's own memory. */
+static uint8_t *pod_out(const kgate_pod_t *pod, uint32_t ptr, uint32_t len)
+{
+    if (kpod_range_ok(ptr, len, (uint32_t)(uintptr_t)pod->ram, pod->ram_size) ||
+        kpod_range_ok(ptr, len, (uint32_t)(uintptr_t)pod->big, *pod->big_open)) {
+        return (uint8_t *)(uintptr_t)ptr;
+    }
+    return NULL;
+}
+
+static int32_t pod_media(const kgate_pod_t *pod, uint32_t ptr)
+{
+    const uint8_t *arg = pod_ptr(pod, ptr, sizeof(kg_media_t));
+    kg_media_t r;
+
+    if (arg == NULL) {
+        return KG_ERR_MEDIA;
+    }
+    memcpy(&r, arg, sizeof r);
+    switch (r.op) {
+    case KG_MEDIA_OPEN:
+        return media_open(r.index);
+    case KG_MEDIA_NAME: {
+        const char *name = media_name(r.index);
+        const uint32_t n = name != NULL ? (uint32_t)strlen(name) : 0U;
+        uint8_t *out = name != NULL && r.len > n ? pod_out(pod, r.buf, n + 1U) : NULL;
+        if (out == NULL) {
+            return KG_ERR_MEDIA;
+        }
+        memcpy(out, name, n + 1U);
+        return (int32_t)n;
+    }
+    case KG_MEDIA_PLAY:
+        return media_play(r.index);
+    case KG_MEDIA_READ: {
+        uint8_t *out = r.len <= KG_MEDIA_READ_MAX ? pod_out(pod, r.buf, r.len) : NULL;
+        return out != NULL ? media_read(out, r.len) : KG_ERR_MEDIA;
+    }
+    case KG_MEDIA_SEEK:
+        return media_seek(r.index);
+    case KG_MEDIA_CLOSE:
+        media_close();
+        return 0;
+    default:
+        return KG_ERR_MEDIA;
+    }
+}
+
+static int32_t pod_audio(const kgate_pod_t *pod, uint32_t ptr)
+{
+    const uint8_t *arg = pod_ptr(pod, ptr, sizeof(kg_audio_t));
+    kg_audio_t r;
+
+    if (arg == NULL) {
+        return -1;
+    }
+    memcpy(&r, arg, sizeof r);
+    switch (r.op) {
+    case KG_AUDIO_START:
+        return r.count == KG_AUDIO_RATE && port_audio_start() ? 0 : -1;
+    case KG_AUDIO_WRITE: {
+        const uint8_t *data = (r.buf & 1U) == 0 && r.count <= 0x10000U
+                                  ? pod_ptr(pod, r.buf, r.count * 4U) : NULL;
+        if (data == NULL) {
+            return -1;
+        }
+        return (int32_t)port_audio_write((const int16_t *)(const void *)data, r.count);
+    }
+    case KG_AUDIO_PLAYED:
+        return (int32_t)port_audio_played();
+    case KG_AUDIO_PAUSE:
+        port_audio_pause(r.count != 0);
+        return 0;
+    case KG_AUDIO_VOLUME:
+        port_audio_volume(r.count > 100U ? 100U : r.count);
+        return 0;
+    case KG_AUDIO_STOP:
+        port_audio_stop();
+        return 0;
+    default:
+        return -1;
+    }
+}
+
+/* A JPEG from the Pod, drawn inside the Pod's part of the screen. */
+static int32_t pod_picture(const kgate_pod_t *pod, uint32_t ptr)
+{
+    const uint8_t *arg = pod_ptr(pod, ptr, sizeof(kg_picture_t));
+    kg_picture_t r;
+
+    if (arg == NULL) {
+        return -1;
+    }
+    memcpy(&r, arg, sizeof r);
+    const gfx_rect_t area = home_pod_area();
+    const uint8_t *jpeg = r.len <= KG_MEDIA_READ_MAX ? pod_ptr(pod, r.data, r.len) : NULL;
+    if (jpeg == NULL || r.x < 0 || r.y < 0 || r.x >= area.w || r.y >= area.h) {
+        return -1;
+    }
+    const int32_t size = port_picture_decode(jpeg, r.len, (uint32_t)(area.x + r.x),
+                                             (uint32_t)(area.y + r.y), (uint32_t)(area.w - r.x),
+                                             (uint32_t)(area.h - r.y));
+    if (size >= 0) {
+        gfx_touched(area.y + r.y, size & 0xFFFF);
+    }
+    return size;
+}
+
+/* Hands the large memory to the Pod, wiped, the first time it asks (GATE-04, POD). */
+static uint32_t pod_big_memory(const kgate_pod_t *pod, uint32_t size_ptr)
+{
+    if ((size_ptr & 3U) != 0 ||
+        !kpod_range_ok(size_ptr, 4, (uint32_t)(uintptr_t)pod->ram, pod->ram_size)) {
+        return 0;
+    }
+    if (*pod->big_open == 0 && pod->big_size != 0) {
+        memset(pod->big, 0, pod->big_size);
+        port_pod_big_open();
+        *pod->big_open = pod->big_size;
+    }
+    *(uint32_t *)(uintptr_t)size_ptr = *pod->big_open;
+    return *pod->big_open != 0 ? (uint32_t)(uintptr_t)pod->big : 0U;
 }
 
 kgate_action_t kgate_call(const kgate_pod_t *pod, uint32_t number, uint32_t a0, uint32_t a1,
@@ -179,6 +381,25 @@ kgate_action_t kgate_call(const kgate_pod_t *pod, uint32_t number, uint32_t a0, 
         return KGATE_DONE;
     case KG_CALL_IO:
         *result = (uint32_t)pod_io(pod, a0);
+        return KGATE_DONE;
+    case KG_CALL_FILE:
+        *result = (uint32_t)pod_file(pod, a0);
+        return KGATE_DONE;
+    case KG_CALL_BIG_MEMORY:
+        *result = pod_big_memory(pod, a0);
+        return KGATE_DONE;
+    case KG_CALL_MEDIA:
+        *result = (uint32_t)pod_media(pod, a0);
+        return KGATE_DONE;
+    case KG_CALL_AUDIO:
+        *result = (uint32_t)pod_audio(pod, a0);
+        return KGATE_DONE;
+    case KG_CALL_PICTURE:
+        *result = (uint32_t)pod_picture(pod, a0);
+        return KGATE_DONE;
+    case KG_CALL_SCREEN_FULL:
+        home_set_full(a0 != 0, pod->name);
+        *result = 0;
         return KGATE_DONE;
     case KG_CALL_EXIT:
         snprintf(line, sizeof line, "Pod '%s' exited with code %ld", pod->name, (long)(int32_t)a0);

@@ -83,6 +83,15 @@ int main(void)
     home_open(NULL);
     assert(tap(100, 100) == -1);
     assert(tap(100, 100) == 0);
+    /* Full screen: every row for the Pod and no Home button, but its corner is still
+     * known; drawing the bar again brings both back. */
+    home_draw_pod_frame("Movies");
+    assert(home_pod_area().h < 480 && home_hit_button(790, 10));
+    home_set_full(true, "Movies");
+    assert(home_full() && home_pod_area().y == 0 && home_pod_area().h == 480);
+    assert(!home_hit_button(790, 10) && home_hit_corner(790, 10));
+    home_set_full(false, "Movies");
+    assert(!home_full() && home_hit_button(790, 10));
     puts("home: all tests passed");
     return 0;
 }

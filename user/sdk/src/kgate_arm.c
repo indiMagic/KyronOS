@@ -127,3 +127,98 @@ int32_t kg_gpio_read(uint32_t channel)
 {
     return io(KG_IO_GPIO_READ, channel, 0, 0, 0, 0, 0);
 }
+
+static int32_t file(uint32_t op, const char *name, uint32_t offset, const void *buf, uint32_t len)
+{
+    const kg_file_t r = {op, (uint32_t)name, name != 0 ? (uint32_t)strlen(name) : 0U, offset,
+                         (uint32_t)buf, len};
+
+    return (int32_t)kg_call(KG_CALL_FILE, (uint32_t)&r, 0);
+}
+
+int32_t kg_file_read(const char *name, uint32_t offset, void *buffer, uint32_t len)
+{
+    return file(KG_FILE_READ, name, offset, buffer, len);
+}
+
+int32_t kg_file_write(const char *name, uint32_t offset, const void *data, uint32_t len)
+{
+    return file(KG_FILE_WRITE, name, offset, data, len);
+}
+
+int32_t kg_file_save(const char *name, const void *data, uint32_t len)
+{
+    return file(KG_FILE_SAVE, name, 0, data, len);
+}
+
+int32_t kg_file_size(const char *name)
+{
+    return file(KG_FILE_SIZE, name, 0, 0, 0);
+}
+
+int32_t kg_file_remove(const char *name)
+{
+    return file(KG_FILE_REMOVE, name, 0, 0, 0);
+}
+
+int32_t kg_file_list(uint32_t index, char name[KG_FILE_NAME_MAX + 1U])
+{
+    return file(KG_FILE_LIST, 0, index, name, KG_FILE_NAME_MAX + 1U);
+}
+
+int32_t kg_file_room(void)
+{
+    return file(KG_FILE_ROOM, 0, 0, 0, 0);
+}
+
+void *kg_big_memory(uint32_t *size)
+{
+    return (void *)kg_call(KG_CALL_BIG_MEMORY, (uint32_t)size, 0);
+}
+
+static int32_t media(uint32_t op, uint32_t index, void *buf, uint32_t len)
+{
+    const kg_media_t r = {op, index, (uint32_t)buf, len};
+
+    return (int32_t)kg_call(KG_CALL_MEDIA, (uint32_t)&r, 0);
+}
+
+int32_t kg_media_open(uint32_t source) { return media(KG_MEDIA_OPEN, source, 0, 0); }
+
+int32_t kg_media_name(uint32_t index, char name[KG_MEDIA_NAME_MAX + 1U])
+{
+    return media(KG_MEDIA_NAME, index, name, KG_MEDIA_NAME_MAX + 1U);
+}
+
+int32_t kg_media_play(uint32_t index) { return media(KG_MEDIA_PLAY, index, 0, 0); }
+int32_t kg_media_read(void *buffer, uint32_t len) { return media(KG_MEDIA_READ, 0, buffer, len); }
+int32_t kg_media_seek(uint32_t position) { return media(KG_MEDIA_SEEK, position, 0, 0); }
+int32_t kg_media_close(void) { return media(KG_MEDIA_CLOSE, 0, 0, 0); }
+
+static int32_t audio(uint32_t op, const void *buf, uint32_t count)
+{
+    const kg_audio_t r = {op, (uint32_t)buf, count};
+
+    return (int32_t)kg_call(KG_CALL_AUDIO, (uint32_t)&r, 0);
+}
+
+int32_t kg_audio_start(uint32_t rate) { return audio(KG_AUDIO_START, 0, rate); }
+
+int32_t kg_audio_write(const int16_t *samples, uint32_t frames)
+{
+    return audio(KG_AUDIO_WRITE, samples, frames);
+}
+
+int32_t kg_audio_played(void) { return audio(KG_AUDIO_PLAYED, 0, 0); }
+int32_t kg_audio_pause(int paused) { return audio(KG_AUDIO_PAUSE, 0, paused != 0); }
+int32_t kg_audio_volume(uint32_t percent) { return audio(KG_AUDIO_VOLUME, 0, percent); }
+int32_t kg_audio_stop(void) { return audio(KG_AUDIO_STOP, 0, 0); }
+
+int32_t kg_screen_full(int on) { return (int32_t)kg_call(KG_CALL_SCREEN_FULL, (uint32_t)on, 0); }
+
+int32_t kg_picture(const void *jpeg, uint32_t len, int x, int y)
+{
+    const kg_picture_t r = {(uint32_t)jpeg, len, (int16_t)x, (int16_t)y};
+
+    return (int32_t)kg_call(KG_CALL_PICTURE, (uint32_t)&r, 0);
+}

@@ -6,9 +6,9 @@ param([string[]]$Pods = @('calculator', 'bricks', 'trail', 'paint', 'stopwatch',
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-$store = 0x97000000L
+$store = 0x90000000L
 $block = 0x20000L
-$blocks = 124  # 15.5 MB; after it come the two copies of embrin.cfg
+$blocks = 808  # 101 MB; after it come the storage and the settings
 
 $bin = Get-ChildItem "$env:LOCALAPPDATA\stm32cube\bundles\programmer\*\bin\STM32_Programmer_CLI.exe" -ErrorAction SilentlyContinue |
     Sort-Object { [version]($_.Directory.Parent.Name -replace '\+.*') } | Select-Object -Last 1
@@ -30,14 +30,15 @@ foreach ($pod in $Pods) {
     $file = [IO.File]::ReadAllBytes($kpod)
     $address = [long][BitConverter]::ToUInt32($file, 12)
     $size = [long][BitConverter]::ToUInt32($file, 16)  # the image; a relocation table may follow it
-    $first = [long](($address - $store) / $block)
-    $region = $block
-    while ($region -lt $size) { $region *= 2 }
-    $step = [long][Math]::Max($block, $region / 8)
-    $span = [long][Math]::Ceiling($size / $step) * $step / $block
+    # The address table after the image is kept too: the Menu needs it to move the app later.
+    if ($file.Length -ge $size + 12 -and [BitConverter]::ToUInt32($file, $size) -eq 0x4F4C4552L) {
+        $size += 12 + 4 * [long][BitConverter]::ToUInt32($file, $size + 4)
+    }
     $offset = $address - $store
-    if ($offset -lt 0 -or $offset % ($step) -or $offset % $region + $span * $block -gt $region -or $first + $span -gt $blocks) {
-        throw ('{0} is linked for 0x{1:X8}, which does not suit its size' -f $pod, $address)
+    $first = [long][Math]::Floor($offset / $block)
+    $span = [long][Math]::Ceiling($size / $block)
+    if ($offset -lt 0 -or $offset % $block -or $first + $span -gt $blocks) {
+        throw ('{0} is linked for 0x{1:X8}, which is not a place for it' -f $pod, $address)
     }
 
     # Read the Pod area up to the end of the new Pod and see what is there.
@@ -50,6 +51,10 @@ foreach ($pod in $Pods) {
         $taken = 0
         if ([BitConverter]::ToUInt32($data, $i * $block) -eq 0x444F504BL) {
             $length = [long][BitConverter]::ToUInt32($data, $i * $block + 16)
+            $after = $i * $block + $length
+            if ($after + 12 -le $data.Length -and [BitConverter]::ToUInt32($data, $after) -eq 0x4F4C4552L) {
+                $length += 12 + 4 * [long][BitConverter]::ToUInt32($data, $after + 4)
+            }
             $taken = [long][Math]::Max(1, [Math]::Ceiling($length / $block))
         }
         if ($i -eq $first) { $ownBlocks = $taken }
@@ -60,11 +65,13 @@ foreach ($pod in $Pods) {
     }
 
     # Only write blocks that are blank or hold the Pod being replaced.
+    $empty = New-Object byte[] $block
+    for ($i = 0; $i -lt $block; $i++) { $empty[$i] = 0xFF }
+    $piece = New-Object byte[] $block
     for ($i = $first + $ownBlocks; $i -lt $first + $span; $i++) {
-        for ($at = $i * $block; $at -lt ($i + 1) * $block; $at += 4) {
-            if ([BitConverter]::ToUInt32($data, $at) -ne 0xFFFFFFFFL) {
-                throw ('The block at 0x{0:X8} holds other data. Not overwriting it.' -f ($store + $i * $block))
-            }
+        [Array]::Copy($data, $i * $block, $piece, 0, $block)
+        if (-not [Linq.Enumerable]::SequenceEqual($piece, $empty)) {
+            throw ('The block at 0x{0:X8} holds other data. Not overwriting it.' -f ($store + $i * $block))
         }
     }
 

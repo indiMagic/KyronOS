@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <title>EmbrinOS Guide</title>
+<link rel="stylesheet" href="../brand/cover.css">
 <style>
-/* Printed to docs/EmbrinOS_Guide.pdf by build-pdf.ps1. */
+/* Printed to docs/EmbrinOS_Guide.pdf by tools/make-docs.py. */
 @font-face { font-family: Inter; src: url(Inter.ttf); font-weight: 100 900; }
 @page { size: A4; margin: 0; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -13,6 +14,8 @@ body { font-family: Inter, sans-serif; color: #18181a; font-size: 10.4pt; line-h
 .page { width: 210mm; height: 297mm; padding: 17mm 17mm 16mm; position: relative; overflow: hidden;
   page-break-after: always; }
 .page:last-child { page-break-after: auto; }
+.page:not(.cv)::after { content: ""; position: absolute; top: 12mm; right: 17mm; width: 34mm; height: 7mm;
+  background: url(../brand/logo-horizontal.png) right center / contain no-repeat; }
 .foot { position: absolute; left: 17mm; right: 17mm; bottom: 8mm; display: flex; justify-content: space-between;
   font-size: 8pt; color: #8e8e93; }
 .kicker { font-size: 8.5pt; font-weight: 700; color: #0a70e0; letter-spacing: .09em; text-transform: uppercase; }
@@ -57,18 +60,22 @@ svg .b { font-weight: 700; }
 </head>
 <body>
 
-<section class="page cover">
-  <div class="kicker">STM32H747I-DISCO &middot; 17 December 2026</div>
-  <h1>EmbrinOS</h1>
-  <div class="sub">What it is, what has been built, how to use it and how to make your own apps (Pods).</div>
-  <div class="device"><img src="img/home1.png" alt="EmbrinOS Home screen"></div>
-  <div class="facts">
-    <div><b>12</b><span>apps installed</span></div>
-    <div><b>15.75 MB</b><span>of flash for apps</span></div>
-    <div><b>800&times;480</b><span>touch screen</span></div>
-    <div><b>0.4</b><span>KGate API version</span></div>
-  </div>
+<!--cover-->
+<section class="cv">
+<div class="cv-tiles"><i></i><i></i><i></i><i></i></div>
+<img class="cv-logo" src="../brand/logo-horizontal-white.png" alt="EmbrinOS">
+<div class="cv-kind">Guide</div>
+<h1>The EmbrinOS<br>Guide</h1>
+<p class="cv-lead">What it is, what has been built, how to use it and how to make your own apps.</p>
+<div class="cv-screens cv-1"><img src="img/home1.png" alt=""></div>
+<div class="cv-foot">
+<div><span>Author</span><b>Indeep Sidhu</b></div>
+<div><span>Company</span><b>Codewave Labs, Canada</b></div>
+<div><span>Email</span><b>indeep@indeepsidhu.com</b></div>
+<div><span>Release</span><b>Guide 2.0<br>17 December 2026</b></div>
+</div>
 </section>
+<!--/cover-->
 
 <section class="page">
   <div class="kicker">1 &middot; Overview</div>
@@ -115,19 +122,22 @@ svg .b { font-weight: 700; }
     <tr><td>Smoothness</td><td>Home scrolling cut from about 60 ms a frame to mostly 15&ndash;25 ms</td></tr>
     <tr><td>Memory standard</td><td>Pod RAM moved into the chip; only the drawing frame stays in SDRAM</td></tr>
     <tr><td>Menu</td><td>Install from SD card or USB drive, and uninstall, on the board itself</td></tr>
+    <tr><td>Signing</td><td>The Menu installs only apps signed with the owner's key</td></tr>
+    <tr><td>Settings</td><td><code>embrin.cfg</code> switches drivers on and off; header-pin ports (KGate 0.5)</td></tr>
+    <tr><td>Start-up</td><td>The EmbrinOS logo is shown first</td></tr>
     <tr><td>Power-up</td><td>Written to internal flash at <code>0x081C0000</code></td></tr>
   </table>
   <h2>Sandbox checks that were tried</h2>
   <p>Test Pods that read system memory, loop for ever or overflow their stack were each stopped, with the reason shown on Home. After every kind of exit the Pod's RAM read back as zeros.</p>
   <h2>Not built yet</h2>
-  <p><code>embrin.cfg</code>, pin manager, file system, Settings app, app signing, app permissions, WebAssembly apps, updates and the ESP32-S3 board.</p>
+  <p>Pin manager settings, Settings app, app permissions, WebAssembly apps, updates and the ESP32-S3 board.</p>
   <div class="foot"><span>EmbrinOS Guide</span><span>3</span></div>
 </section>
 
 <section class="page">
   <div class="kicker">3 &middot; Using it</div>
   <h1>Power on, swipe, tap</h1>
-  <p class="lead">Plug in power and Home appears within a few seconds. No PC is needed.</p>
+  <p class="lead">Plug in power: the EmbrinOS logo appears, then Home. No PC is needed.</p>
   <div class="grid">
     <figure><div class="screen"><img src="img/home1.png" alt="Home page 1"></div><figcaption><b>Home, page 1</b>Tap an icon to open the app.</figcaption></figure>
     <figure><div class="screen"><img src="img/home2.png" alt="Home page 2"></div><figcaption><b>Home, page 2</b>Swipe sideways; the dots show the page.</figcaption></figure>
@@ -164,7 +174,7 @@ svg .b { font-weight: 700; }
   <h1>Install and uninstall on the board</h1>
   <p class="lead">Tap <b>Menu</b> at the top right of Home. No PC is needed.</p>
   <div class="grid" style="width:132mm;margin:0 auto;gap:3mm 6mm">
-    <figure><div class="screen"><img src="img/menu.png" alt=""></div><figcaption><b>1. The Menu</b>Install or uninstall.</figcaption></figure>
+    <figure><div class="screen"><img src="img/menu.png" alt=""></div><figcaption><b>1. The Menu</b>Install, uninstall, or erase all.</figcaption></figure>
     <figure><div class="screen"><img src="img/files.png" alt=""></div><figcaption><b>2. Choose a file</b>From the SD card or USB drive, in any folder.</figcaption></figure>
     <figure><div class="screen"><img src="img/install.png" alt=""></div><figcaption><b>3. Confirm</b>The file has been checked. Nothing is written yet.</figcaption></figure>
     <figure><div class="screen"><img src="img/installed.png" alt=""></div><figcaption><b>4. Done</b>The app is on Home.</figcaption></figure>
@@ -230,7 +240,7 @@ if (kg_sensor(KG_SENSOR_CHIP, &amp;chip) == 0) {
   <h1>What goes in flash, RAM, stack and heap</h1>
   <p class="lead">Code, constants and the icon stay in external flash. Stack, variables and heap use RAM inside the chip. The drawing frame is in SDRAM. The linker script <code>user/sdk/pod.ld</code> places each one for you.</p>
   <svg viewBox="0 0 660 440" role="img" aria-label="Pod flash image on the left, Pod RAM and frame on the right">
-    <text class="b" x="0" y="16" font-size="13">External flash: whole 128 KB blocks</text><text class="q" x="0" y="33">in 0x97000000 to 0x97FC0000 &middot; read, execute</text>
+    <text class="b" x="0" y="16" font-size="13">External flash: whole 128 KB blocks</text><text class="q" x="0" y="33">in 0x90000000 to 0x96500000 &middot; read, execute</text>
     <text class="b" x="360" y="16" font-size="13">Internal RAM: up to 256 KB</text><text class="q" x="360" y="33">from 0x24040000 &middot; read, write, no execute</text>
     <rect class="fb" x="0" y="46" width="290" height="46" rx="8"/><text class="b" x="14" y="66">Header, 80 bytes</text><text class="q" x="14" y="82">name, sizes, entry point, CRC</text>
     <rect class="fb" x="0" y="98" width="290" height="46" rx="8"/><text class="b" x="14" y="118">Icon, 18 KB</text><text class="q" x="14" y="134">96 &#215; 96 pixels, shown on Home</text>
@@ -274,8 +284,8 @@ if (kg_sensor(KG_SENSOR_CHIP, &amp;chip) == 0) {
     <rect class="fb" x="170" y="86" width="150" height="72" rx="8"/><text class="b" x="180" y="105" font-size="11.5">AXI lower 256 KB</text><text class="q" x="180" y="122">EmbrinOS code, copied</text><text class="q" x="180" y="137">at power-up: 117 KB</text>
     <rect class="fg" x="170" y="164" width="150" height="72" rx="8"/><text class="b" x="180" y="183" font-size="11.5">AXI upper 256 KB</text><text class="q" x="180" y="200">the running Pod:</text><text class="q" x="180" y="215">stack, data, heap</text>
     <rect class="fn" x="170" y="242" width="150" height="58" rx="8"/><text class="b" x="180" y="261" font-size="11.5">D2, D3, ITCM</text><text class="q" x="180" y="278">sensor buffers; rest free</text>
-    <rect class="fg" x="340" y="24" width="150" height="110" rx="8"/><text class="b" x="350" y="43" font-size="11.5">Apps: 15.75 MB</text><text class="q" x="350" y="60">126 blocks of 128 KB</text><text class="q" x="350" y="75">at 0x97000000</text><text class="q" x="350" y="90">code runs from here</text>
-    <rect class="fn" x="340" y="140" width="150" height="160" rx="8"/><text class="b" x="350" y="159" font-size="11.5">Other data</text><text class="q" x="350" y="176">from the board's</text><text class="q" x="350" y="191">earlier firmware;</text><text class="q" x="350" y="206">never written</text>
+    <rect class="fg" x="340" y="24" width="150" height="110" rx="8"/><text class="b" x="350" y="43" font-size="11.5">Apps: 101 MB</text><text class="q" x="350" y="60">808 blocks of 128 KB</text><text class="q" x="350" y="75">at 0x90000000</text><text class="q" x="350" y="90">code runs from here</text>
+    <rect class="fn" x="340" y="140" width="150" height="160" rx="8"/><text class="b" x="350" y="159" font-size="11.5">Other data</text><text class="q" x="350" y="176">from the board's</text><text class="q" x="350" y="191">earlier firmware;</text><text class="q" x="350" y="206">storage and settings</text>
     <rect class="fo" x="510" y="24" width="150" height="72" rx="8"/><text class="b" x="520" y="43" font-size="11.5">Screen buffers</text><text class="q" x="520" y="60">two, 750 KB each</text>
     <rect class="fo" x="510" y="102" width="150" height="72" rx="8"/><text class="b" x="520" y="121" font-size="11.5">Pod frame 1 MB</text><text class="q" x="520" y="138">675 KB used</text>
     <rect class="fn" x="510" y="180" width="150" height="120" rx="8"/><text class="b" x="520" y="199" font-size="11.5">Free</text><text class="q" x="520" y="216">about 29 MB</text>
@@ -302,12 +312,12 @@ if (kg_sensor(KG_SENSOR_CHIP, &amp;chip) == 0) {
 <section class="page">
   <div class="kicker">9 &middot; Pod limits</div>
   <h1>Minimum and maximum of a Pod</h1>
-  <p class="lead">One Pod is at most 14 MB of external flash, 256 KB of internal RAM and a 1 MB frame.</p>
+  <p class="lead">One Pod is at most 96 MB of external flash, 256 KB of internal RAM and a 1 MB frame.</p>
   <table>
     <tr><th>Area</th><th>Minimum</th><th>Default</th><th>Maximum</th><th>Where</th></tr>
-    <tr><td>Flash image</td><td>31 KB*</td><td>86&ndash;115 KB with graphics</td><td>14 MB</td><td>External flash</td></tr>
+    <tr><td>Flash image</td><td>31 KB*</td><td>86&ndash;115 KB with graphics</td><td>96 MB</td><td>External flash</td></tr>
     <tr><td>Header and icon</td><td>18 KB</td><td>18 KB</td><td>18 KB</td><td>in the image</td></tr>
-    <tr><td>Code, constants, data start values</td><td>a few KB</td><td>68&ndash;97 KB</td><td>about 14 MB</td><td>in the image</td></tr>
+    <tr><td>Code, constants, data start values</td><td>a few KB</td><td>68&ndash;97 KB</td><td>about 96 MB</td><td>in the image</td></tr>
     <tr><td>Stack</td><td>1 KB</td><td>16 KB</td><td>RAM minus the rest</td><td>Internal RAM</td></tr>
     <tr><td>Data and bss</td><td>0</td><td>1&ndash;6 KB</td><td>RAM minus the rest</td><td>Internal RAM</td></tr>
     <tr><td>Heap</td><td>0</td><td>16 KB</td><td>RAM minus the rest</td><td>Internal RAM</td></tr>
@@ -324,7 +334,7 @@ if (kg_sensor(KG_SENSOR_CHIP, &amp;chip) == 0) {
     <li>If a Pod does not fit, the build fails; EmbrinOS also checks each image before running it.</li>
   </ul>
   <h2>Room for apps</h2>
-  <p>15.75 MB of flash, in 128 KB blocks. With the 13 apps of this guide, 14.1 MB is free and the largest app that fits is 12 MB; with nothing installed it is 14 MB. The Menu shows both figures.</p>
+  <p>101 MB of flash, in 128 KB blocks. One app can be up to 96 MB. The Menu shows both figures.</p>
 <pre>embrin_add_pod(game NAME "Game" PLACE 13 ICON icon.png
               STACK 32768 HEAP 131072 SOURCES src/main.c)</pre>
   <p>A stack overflow stops the Pod. A <code>malloc</code> beyond the heap returns <code>NULL</code>, so check it.</p>
@@ -373,7 +383,7 @@ if (kg_sensor(KG_SENSOR_CHIP, &amp;chip) == 0) {
   <ol>
     <li>Create <code>user/pods/counter/src/</code> and copy <code>CMakePresets.json</code> from another Pod.</li>
     <li>Add a 96 &times; 96 <code>icon.png</code>.</li>
-    <li>Add <code>CMakeLists.txt</code>. <code>PLACE</code> is the block it is built for, 0 to 125:</li>
+    <li>Add <code>CMakeLists.txt</code>. <code>PLACE</code> is the block it is built for, 0 to 807:</li>
   </ol>
 <pre>cmake_minimum_required(VERSION 3.22)
 project(counter_pod C)
@@ -430,7 +440,7 @@ int pod_main(void)
   </table>
   <p>Colours: <code>PG_BLACK PG_CARD PG_RAISED PG_GREY PG_WHITE PG_BLUE PG_GREEN PG_ORANGE PG_RED PG_YELLOW</code> or <code>PG_RGB(r, g, b)</code>.</p>
   <table>
-    <tr><th>KGate call (0.4)</th><th>What it does</th></tr>
+    <tr><th>KGate call (0.5)</th><th>What it does</th></tr>
     <tr><td><code>kg_version, kg_time_ms, kg_sleep_ms</code></td><td>Version, time since start, sleep</td></tr>
     <tr><td><code>kg_log(text, length)</code></td><td>Writes to the serial log</td></tr>
     <tr><td><code>kg_exit(code)</code></td><td>Ends the Pod</td></tr>
@@ -469,7 +479,7 @@ int pod_main(void)
     <tr><td>Serial port (output)</td><td><code>kg_log(text, length)</code></td><td></td></tr>
     <tr><td>Clock</td><td><code>kg_time_ms</code>, <code>kg_sleep_ms</code></td><td></td></tr>
   </table>
-  <p class="note">No calls yet for flash storage, SD card, USB, network, GPIO pins, UART input, I2C, SPI or CAN.</p>
+  <p class="note">Since KGate 0.5 a Pod can also use serial, I2C, SPI, CAN, PWM, analog and digital pins (see the SDK document). Since KGate 0.6 it can also keep files. No calls yet for the SD card, USB or network.</p>
   <div class="foot"><span>EmbrinOS Guide</span><span>14</span></div>
 </section>
 
@@ -523,7 +533,7 @@ int pod_main(void)
 <section class="page">
   <div class="kicker">14 &middot; System calls</div>
   <h1>All system calls</h1>
-  <p class="lead">This is the whole device driver library of a Pod: 11 calls, KGate version 0.4.</p>
+  <p class="lead">This is the whole device driver library of a Pod: KGate version 0.6. Call 12, <code>kg_file_*</code>, keeps each app's own files; see the SDK document.</p>
   <table>
     <tr><th>No.</th><th>C function</th><th>What it does and returns</th><th>Since</th></tr>
     <tr><td>0</td><td><code>uint32_t kg_version(void)</code></td><td>EmbrinOS KGate version, (major &lt;&lt; 16) | minor</td><td>0.1</td></tr>
@@ -537,6 +547,7 @@ int pod_main(void)
     <tr><td>8</td><td><code>int32_t kg_blit(int x, int y, int w, int h, const uint16_t *pixels, int stride)</code></td><td>Copies pixels to the screen; w, h 1&ndash;1024; stride w&ndash;2048. 0 or &minus;1</td><td>0.3</td></tr>
     <tr><td>9</td><td><code>uint32_t kg_touch(void)</code></td><td>Touch state: down, press count, x, y. Read with the KG_TOUCH_ macros</td><td>0.3</td></tr>
     <tr><td>10</td><td><code>int32_t kg_sensor(uint32_t id, void *out)</code></td><td>Sound, chip or controls into a 4-byte aligned structure in RAM. 0 or &minus;1</td><td>0.4</td></tr>
+    <tr><td>11</td><td><code>kg_serial_*, kg_i2c, kg_spi, kg_can_*, kg_pwm, kg_adc_mv, kg_gpio_*</code></td><td>Header-pin ports, each switched in embrin.cfg. Negative on failure</td><td>0.5</td></tr>
   </table>
   <h2>How they are checked</h2>
   <ul>
@@ -547,7 +558,7 @@ int pod_main(void)
   <h2>In a Pod project</h2>
   <table>
     <tr><th>File</th><th>Holds</th></tr>
-    <tr><td>kernel/include/embrin/kgate.h</td><td>The calls, structures and constants (next pages)</td></tr>
+    <tr><td>kernel/include/embrin/kgate.h</td><td>The calls, structures and constants (see also EmbrinOS_SDK.pdf)</td></tr>
     <tr><td>user/sdk/src/kgate_arm.c</td><td>The call instructions; linked into every Pod</td></tr>
     <tr><td>user/sdk/gfx/pg.h, pg.c</td><td>Drawing library built on these calls</td></tr>
   </table>
@@ -555,192 +566,7 @@ int pod_main(void)
 </section>
 
 <section class="page">
-  <div class="kicker">15 &middot; Library copy</div>
-  <h1>kgate.h</h1>
-  <p><code>kernel/include/embrin/kgate.h</code></p>
-<pre class="listing">/* KGate API: the only way a Pod reaches the kernel. Versioned and append-only (GATE-05). */
-#ifndef EMBRIN_KGATE_H
-#define EMBRIN_KGATE_H
-
-#include &lt;stdint.h&gt;
-
-#define KG_API_MAJOR 0
-#define KG_API_MINOR 4
-
-/* Native ARM ABI: "svc #KG_SVC", call number in r12, arguments in r0-r3, result in r0. */
-#define KG_SVC 0x4B
-
-/* Call numbers. Never renumber or reuse one; add new calls at the end. */
-#define KG_CALL_VERSION 0
-#define KG_CALL_TIME_MS 1
-#define KG_CALL_SLEEP_MS 2
-#define KG_CALL_LOG 3
-#define KG_CALL_EXIT 4
-#define KG_CALL_SCREEN_SIZE 5 /* since 0.2 */
-#define KG_CALL_FILL 6        /* since 0.2 */
-#define KG_CALL_TEXT 7        /* since 0.2 */
-#define KG_CALL_BLIT 8        /* since 0.3 */
-#define KG_CALL_TOUCH 9       /* since 0.3 */
-#define KG_CALL_SENSOR 10     /* since 0.4 */
-
-/* Sensors for KG_CALL_SENSOR, each with the structure it fills. Append only. */
-#define KG_SENSOR_SOUND 0    /* kg_sound_t */
-#define KG_SENSOR_CHIP 1     /* kg_chip_t */
-#define KG_SENSOR_CONTROLS 2 /* kg_controls_t */
-
-#define KG_SOUND_SAMPLES 512
-
-typedef struct {
-    uint32_t rate;                     /* samples per second */
-    int16_t samples[KG_SOUND_SAMPLES]; /* the most recent microphone samples */
-} kg_sound_t;
-
-typedef struct {
-    int32_t temperature_mc; /* processor temperature in thousandths of a degree C */
-    uint32_t supply_mv;     /* analog supply in millivolts */
-    uint32_t battery_mv;    /* backup battery in millivolts */
-} kg_chip_t;
-
-#define KG_CONTROL_UP 0x01U
-#define KG_CONTROL_DOWN 0x02U
-#define KG_CONTROL_LEFT 0x04U
-#define KG_CONTROL_RIGHT 0x08U
-#define KG_CONTROL_SELECT 0x10U
-#define KG_CONTROL_BUTTON 0x20U
-
-typedef struct {
-    uint32_t pressed; /* KG_CONTROL_ bits */
-} kg_controls_t;
-
-/* Argument of KG_CALL_BLIT: copy a w by h RGB565 rectangle to (x, y). */
-typedef struct {
-    int16_t x, y, w, h;
-    uint16_t stride;   /* pixels from one source row to the next */
-    uint16_t reserved; /* 0 */
-    uint32_t pixels;   /* address of the first pixel, in the Pod's RAM or code */
-} kg_blit_t;</pre>
-  <div class="foot"><span>EmbrinOS Guide</span><span>17</span></div>
-</section>
-
-<section class="page">
-  <div class="kicker">15 &middot; Library copy</div>
-  <h1>kgate.h (continued)</h1>
-  <p><code>kernel/include/embrin/kgate.h</code></p>
-<pre class="listing">/* Fields of the kg_touch() result. The press counter changes with every new touch. */
-#define KG_TOUCH_DOWN(t) ((t) &gt;&gt; 31)
-#define KG_TOUCH_PRESS(t) (((t) &gt;&gt; 24) &amp; 0x7FU)
-#define KG_TOUCH_X(t) ((int)(((t) &gt;&gt; 12) &amp; 0xFFFU))
-#define KG_TOUCH_Y(t) ((int)((t) &amp; 0xFFFU))
-
-/* Argument of the drawing calls. Coordinates are relative to the Pod's part of the screen. */
-typedef struct {
-    int16_t x, y, w, h;
-    uint16_t color;    /* RGB565 */
-    uint16_t text_len; /* KG_CALL_TEXT only */
-    uint32_t text;     /* KG_CALL_TEXT only: address of the characters */
-} kg_draw_t;
-
-/* Returns the kernel's KGate version as (major &lt;&lt; 16) | minor. */
-uint32_t kg_version(void);
-/* Returns milliseconds since boot. */
-uint32_t kg_time_ms(void);
-/* Suspends the Pod for at least ms milliseconds. */
-void kg_sleep_ms(uint32_t ms);
-/* Writes len bytes of text to the system log; returns 0, or a negative error. */
-int32_t kg_log(const char *text, uint32_t len);
-/* Ends the Pod and returns to Home. */
-_Noreturn void kg_exit(int32_t code);
-/* Returns the size of the Pod's drawing area as (width &lt;&lt; 16) | height. */
-uint32_t kg_screen_size(void);
-/* Fills a rectangle with an RGB565 color; returns 0, or a negative error. */
-int32_t kg_fill_rect(int x, int y, int w, int h, uint16_t color);
-/* Draws len characters in an RGB565 color; returns 0, or a negative error. */
-int32_t kg_draw_text(int x, int y, const char *text, uint32_t len, uint16_t color);
-/* Copies a rectangle of pixels to the screen; returns 0, or a negative error. */
-int32_t kg_blit(int x, int y, int w, int h, const uint16_t *pixels, int stride);
-/* Returns the touch state in the Pod's area; see the KG_TOUCH_ macros. */
-uint32_t kg_touch(void);
-/* Reads a KG_SENSOR_ into its structure; returns 0, or a negative error. */
-int32_t kg_sensor(uint32_t id, void *out);
-
-#endif</pre>
-  <div class="foot"><span>EmbrinOS Guide</span><span>18</span></div>
-</section>
-
-<section class="page">
-  <div class="kicker">15 &middot; Library copy</div>
-  <h1>pg.h</h1>
-  <p><code>user/sdk/gfx/pg.h</code></p>
-<pre class="listing">/* Pod graphics: anti-aliased drawing into the Pod's frame in SDRAM, sent to the screen with
- * one system call. Lettering is Inter (SIL OFL), stored as distance fields. */
-#ifndef EMBRIN_PG_H
-#define EMBRIN_PG_H
-
-#include &lt;stdbool.h&gt;
-#include &lt;stdint.h&gt;
-
-#include "embrin/kgate.h"
-
-#define PG_W 800
-#define PG_H 432
-#define PG_RGB(r, g, b) ((uint16_t)((((r) &amp; 0xF8) &lt;&lt; 8) | (((g) &amp; 0xFC) &lt;&lt; 3) | ((b) &gt;&gt; 3)))
-#define PG_WHITE 0xFFFFU
-
-/* The shared palette. Flat colours: use the same value top and bottom. */
-#define PG_BLACK  PG_RGB(0, 0, 0)
-#define PG_CARD   PG_RGB(24, 24, 24)    /* panels; neutral in RGB565 */
-#define PG_RAISED PG_RGB(58, 58, 60)    /* keys and buttons on a panel */
-#define PG_GREY   PG_RGB(142, 142, 147) /* secondary text */
-#define PG_BLUE   PG_RGB(10, 132, 255)
-#define PG_GREEN  PG_RGB(48, 209, 88)
-#define PG_ORANGE PG_RGB(255, 159, 10)
-#define PG_RED    PG_RGB(255, 69, 58)
-#define PG_YELLOW PG_RGB(255, 214, 10)
-
-typedef struct {
-    bool down;    /* finger on the screen */
-    bool pressed; /* a new touch began since the last frame */
-    int x, y;
-} pg_touch_t;
-
-/* A picture with up to 256 colours, made by tools/image2c.py. Declared const, it stays in flash. */
-typedef struct {
-    uint16_t width, height;
-    const uint16_t *palette; /* RGB565 */
-    const uint8_t *pixels;   /* one palette index each, row by row */
-} pg_image_t;
-
-/* Copies a picture into the frame with its top left corner at (x, y), each pixel scale wide. */
-void pg_image(int x, int y, const pg_image_t *image, int scale);
-
-void pg_rect(int x, int y, int w, int h, uint16_t color);
-/* Vertical gradient over the whole frame. */
-void pg_background(uint16_t top, uint16_t bottom);
-/* Rounded rectangle with a vertical gradient; alpha 0-255. */
-void pg_round(int x, int y, int w, int h, int radius, uint16_t top, uint16_t bottom, int alpha);
-void pg_circle(float cx, float cy, float radius, uint16_t color, int alpha);
-/* A circle that fades out from its centre. */
-void pg_glow(float cx, float cy, float radius, uint16_t color, int alpha);
-/* A line with round ends. */
-void pg_line(float x0, float y0, float x1, float y1, float width, uint16_t color);
-/* Text with its top left corner at (x, y); size is the letter height in pixels. */
-void pg_text(int x, int y, int size, uint16_t color, const char *text);
-int pg_text_width(int size, const char *text);
-void pg_text_centred(int cx, int y, int size, uint16_t color, const char *text);
-
-/* Sends the whole frame, or part of it, to the screen. */
-void pg_show(void);
-void pg_show_rect(int x, int y, int w, int h);
-/* Sleeps until the next frame is due and returns the touch state. */
-pg_touch_t pg_frame(uint32_t period_ms);
-uint32_t pg_random(uint32_t limit);
-
-#endif</pre>
-  <div class="foot"><span>EmbrinOS Guide</span><span>19</span></div>
-</section>
-
-<section class="page">
-  <div class="kicker">16 &middot; Flashing and recovery</div>
+  <div class="kicker">15 &middot; Flashing and recovery</div>
   <h1>Build, try, flash, undo</h1>
   <p>Run these from <code>hardware/stm32h747-disco</code>.</p>
   <table>
@@ -760,9 +586,9 @@ uint32_t pg_random(uint32_t limit);
     <tr><td><code>0x24000000</code></td><td>System code, running (lower 256 KB of AXI SRAM; about 88 KB used)</td></tr>
     <tr><td><code>0x24040000</code></td><td>RAM of the running Pod (upper 256 KB of AXI SRAM)</td></tr>
     <tr><td><code>0x20000000</code></td><td>System data and stacks (128 KB DTCM)</td></tr>
-    <tr><td><code>0xD0000000</code></td><td>Two screen buffers in SDRAM</td></tr>
+    <tr><td><code>0xD0000000</code></td><td>Two screen buffers and the drawing canvas in SDRAM</td></tr>
     <tr><td><code>0xD0400000</code></td><td>Drawing frame of the running Pod</td></tr>
-    <tr><td><code>0x97000000</code></td><td>Apps: 15.75 MB of external flash</td></tr>
+    <tr><td><code>0x90000000</code></td><td>Apps: 101 MB of external flash</td></tr>
   </table>
   <h2>If something goes wrong</h2>
   <table>
@@ -773,8 +599,8 @@ uint32_t pg_random(uint32_t limit);
     <tr><td>&ldquo;Too big&rdquo; in the Menu</td><td>Remove apps; install large ones first</td></tr>
     <tr><td>&ldquo;Was stopped&rdquo; on Home</td><td>The log shows the fault and address</td></tr>
   </table>
-  <p class="note">There are no app permissions or signatures yet, so any installed app can use the microphone.</p>
-  <div class="foot"><span>EmbrinOS Guide</span><span>20</span></div>
+  <p class="note">There are no app permissions yet, so any installed app can use every driver that is switched on.</p>
+  <div class="foot"><span>EmbrinOS Guide</span><span>17</span></div>
 </section>
 
 </body>

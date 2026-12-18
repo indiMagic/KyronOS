@@ -272,3 +272,17 @@ bool usb_read(uint32_t sector, uint8_t *buffer)
     memcpy(buffer, aligned, sizeof aligned);
     return true;
 }
+
+bool usb_read_many(uint32_t sector, uint8_t *buffer, uint32_t count)
+{
+    while (running && count > 0) {
+        const uint32_t n = count < 64U ? count : 64U;
+        if (USBH_MSC_Read(&host, 0, sector, buffer, n) != USBH_OK) {
+            return false;
+        }
+        sector += n;
+        buffer += n * 512U;
+        count -= n;
+    }
+    return running && count == 0;
+}

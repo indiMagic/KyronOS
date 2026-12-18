@@ -4,6 +4,8 @@ EmbrinOS is a lightweight operating system for microcontrollers. Hardware driver
 
 The full specification is `docs/KyronOS_SRS.pdf` (KY-SRS-001 v2.0). Requirement IDs such as `CFG-04` refer to it. The system was called KyronOS before; the SRS still uses that name (and `kyron.cfg`). When a task names an ID, read that section first.
 
+Every document and the start-up screen follow `docs/BRANDING.md` (logo, cover page, author and company). Build the PDFs with `python tools/make-docs.py`, the logo files with `python tools/make-logo.py`.
+
 ## Architecture rules (never break these)
 
 1. **Three layers: hardware -> kernel -> user programs.**
@@ -82,11 +84,16 @@ Fill these in as the build is created and keep them up to date:
 - STM32 load and run from RAM: `hardware/stm32h747-disco/run-ram.ps1`; serial log: `monitor.ps1`. Do not write flash or option bytes without asking: the board has existing firmware in both banks.
 - STM32 start at power-up: `hardware/stm32h747-disco/flash.ps1` writes EmbrinOS to `0x081C0000` and sets BOOT_CM7_ADD0 there and BCM4=0 (`-Undo` restores `0x08000000` and BCM4=1).
 - ESP32-S3 build, flash and monitor: _TBD (`idf.py` in `hardware/esp32s3-lcd43`)_
-- Host tests: `python -m unittest discover tests`, and compile and run `tests/test_pod_image.c`, `tests/test_graphics.c` and `tests/test_sign.c` (commands at the top of each file)
-- Settings: edit `hardware/stm32h747-disco/embrin.cfg`, then `write-config.ps1` (writes QSPI blocks 124/125, the older copy). Config host test: `tests/test_config.c`.
+- Host tests: `python -m unittest discover tests`, and compile and run `tests/test_pod_image.c`, `tests/test_graphics.c`, `tests/test_sign.c` and `tests/test_files.c` (commands at the top of each file)
+- Settings: edit `hardware/stm32h747-disco/embrin.cfg`, then `write-config.ps1` (writes the older of two copies in the settings area). Config host test: `tests/test_config.c`.
+- Movies: `python tools/movie.py video.mp4` (needs ffmpeg) makes a `.emv` file (JPEG pictures and 48 kHz sound) for the Movies Pod; copy it to an SD card or USB drive. Motion JPEG `.avi` files (PCM sound) play as they are. The Pod skips by 10 s, jumps on the progress bar and has a full screen mode (`kg_screen_full`, KGate 0.8). Code: `kernel/services/media/`, `audio.c`, `jpeg.c`; host tests `tests/test_media.c`, `tests/test_movie.py`.
 - Pod signing: `python tools/kpod-sign.py keygen` once; Pod builds then sign automatically. The private key is `~/.embrinos/signing-key.pem`; never put it in the repository. The Menu installs only signed files.
-- Build and install Pods into QSPI flash: `hardware/stm32h747-disco/install-pod.ps1 [-Pods hello]`. It only writes flash blocks that are blank or hold the Pod being replaced; the last 256 KB of the QSPI flash is never written.
+- Build and install Pods into QSPI flash: `hardware/stm32h747-disco/install-pod.ps1 [-Pods hello]`. It only writes flash blocks that are blank or hold the Pod being replaced.
+
+## File system
+
+LittleFS 2.9.3 (`third_party/littlefs`), QSPI layout: Pods 101 MB from `0x90000000` (one Pod up to 96 MB), then 26 MB general storage at `0x96500000`, then 1 MB settings at `0x97F00000`. The storage is (`/system`, `/data/<pod>`, `/media`, log in `/system/log.txt`). It is made at first use, and only if the area is blank. Code: `kernel/services/storage/files.c`; host test with power cuts: `tests/test_files.c`.
 
 ## Current milestone
 
-STM32 only for now (no ESP32-S3 work). Kernel, SDRAM, display, touch, Home work from RAM. Pods execute from QSPI flash; a full QSPI backup is beside the repo. embrin.cfg is read from two raw flash copies (not yet a file in LittleFS), with pin ownership and header-pin drivers. Next: LittleFS. Update this line as milestones complete (SRS section 9.4).
+STM32 only for now (no ESP32-S3 work). Kernel, SDRAM, display, touch, Home work from RAM. Pods execute from QSPI flash; a full QSPI backup is beside the repo. embrin.cfg is read from two raw flash copies (not yet a file in LittleFS), with pin ownership and header-pin drivers. Pods can keep files (LittleFS, KGate 0.6); embrin.cfg and Pods are not yet files in it. Update this line as milestones complete (SRS section 9.4).

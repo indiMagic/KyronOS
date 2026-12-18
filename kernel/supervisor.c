@@ -4,13 +4,16 @@
 #include <string.h>
 
 #include "config.h"
+#include "files.h"
 #include "graphics.h"
 #include "home.h"
 #include "kgate.h"
+#include "media.h"
 #include "embrin/kernel.h"
 #include "embrin/port.h"
 #include "manage.h"
 #include "os.h"
+#include "splash.h"
 #include "pod_image.h"
 
 #define PRIORITY_POD 1
@@ -50,7 +53,9 @@ void kernel_pod_fault_isr(const char *kind, uint32_t address, uint32_t pc)
 }
 
 #define TICK_MS 20U /* input polling and screen refresh */
+#define SPLASH_MS 2000U /* how long the logo is shown at start-up */
 #define WAIT_MS 4U  /* wake-up resolution of a sleeping Pod */
+#define FULL_HOLD_MS 2000U /* holding the corner closes a full screen Pod */
 #define HOLD_MS 100U
 
 /* Touch state in screen coordinates; "press" counts new touches. */
@@ -187,10 +192,15 @@ static void run_pod(uint32_t index)
     port_pod_frame(&frame, &frame_size);
     memset(frame, 0, frame_size);
     static uint32_t touch_word;
+    static uint32_t big_open; /* 0 until the Pod asks for the large memory */
+    uint8_t *big;
+    uint32_t big_size;
+    port_pod_big(&big, &big_size);
+    big_open = 0;
     launch_touch = true; /* the tap that started the Pod is not its own */
     touch_word = pod_touch();
     const kgate_pod_t pod = {name,  image,      h.image_size, ram, ram_given,
-                             frame, frame_size, &touch_word};
+                             frame, frame_size, &touch_word, big, big_size, &big_open};
 
     snprintf(line, sizeof line, "Starting Pod '%s': code at 0x%08lX, %lu bytes of RAM", name,
              (unsigned long)(uintptr_t)image, (unsigned long)ram_given);
@@ -206,6 +216,7 @@ static void run_pod(uint32_t index)
     uint32_t last_run = os_time_ms();
     uint32_t wake_at = 0, last_frame = last_run;
     bool sleeping = false;
+    uint32_t held_since = last_run;
 
     for (;;) {
         if (os_signal_wait(sleeping ? WAIT_MS : TICK_MS)) {
@@ -215,6 +226,7 @@ static void run_pod(uint32_t index)
                          name, event.kind, (unsigned long)event.address, (unsigned long)event.pc);
                 port_log(line);
                 snprintf(notice, sizeof notice, "%.31s was stopped: %s", name, event.kind);
+                files_log(line);
                 break;
             }
             uint32_t result, sleep_ms = 0;
@@ -243,6 +255,7 @@ static void run_pod(uint32_t index)
                      (unsigned)WATCHDOG_MS);
             port_log(line);
             snprintf(notice, sizeof notice, "%.31s was stopped: it did not respond", name);
+            files_log(line);
             break;
         }
         if (now - last_frame >= TICK_MS) {
@@ -254,6 +267,14 @@ static void run_pod(uint32_t index)
                 port_log(line);
                 break;
             }
+            /* Without the bar there is no button: holding its corner closes the Pod. */
+            if (!home_full() || !touch.down || !home_hit_corner(touch.x, touch.y)) {
+                held_since = now;
+            } else if (now - held_since >= FULL_HOLD_MS) {
+                snprintf(line, sizeof line, "Pod '%s' closed by holding the corner", name);
+                port_log(line);
+                break;
+            }
             gfx_present();
         }
     }
@@ -262,17 +283,22 @@ static void run_pod(uint32_t index)
     port_pod_task(NULL);
     port_sensors_stop();
     port_io_stop();
+    port_audio_stop();
+    media_close();
     (void)port_pod_protect(NULL, 0, 0);
     /* Nothing of the Pod's stack, variables or heap outlives it. */
     memset(ram, 0, ram_room);
     memset(frame, 0, frame_size);
+    if (big_open != 0) {
+        memset(big, 0, big_open);
+    }
     snprintf(line, sizeof line, "Pod '%s': %lu bytes of RAM and %lu of frame erased", name,
              (unsigned long)ram_room, (unsigned long)frame_size);
     port_log(line);
 }
 
 /* Reads the flash and lists the Pods on Home. Flash only changes while no Pod runs. */
-static uint8_t icon_place[HOME_MAX_ICONS]; /* the first block of the Pod behind each icon */
+static uint16_t icon_place[HOME_MAX_ICONS]; /* the first block of the Pod behind each icon */
 
 static void load_home(void)
 {
@@ -288,16 +314,18 @@ static void load_home(void)
         kpod_header_t h;
         const uint8_t *image;
         const char *error = stored_pod_error(i, &image, &h);
+        uint32_t room;
+        (void)port_pod_store(i, &room);
         char line[128];
         if (error == NULL) {
             names[shown] = ((const kpod_header_t *)(const void *)image)->name;
             icons[shown] = (const uint16_t *)(const void *)(image + h.icon_offset);
-            icon_place[shown] = (uint8_t)i;
+            icon_place[shown] = (uint16_t)i;
             shown++;
             snprintf(line, sizeof line, "Home: '%.31s' at block %lu, %lu KB", h.name,
                      (unsigned long)i, (unsigned long)(h.image_size + 1023U) / 1024U);
             port_log(line);
-            i += kpod_span(h.image_size, block) / block; /* the rest of it is not another Pod */
+            i += kpod_span(kpod_stored_size(image, room), block) / block; /* not another Pod */
             continue;
         }
         if (strcmp(error, "empty") != 0) {
@@ -330,18 +358,26 @@ static void run_manage(void)
         os_sleep_ms(TICK_MS);
     }
     notice[0] = '\0';
+    files_reset(); /* the Menu may have erased the flash under it */
     load_home();
 }
 
 static void supervisor(void *arg)
 {
     (void)arg;
+    splash_draw(); /* the logo comes first, and stays while the rest starts */
+    gfx_present();
+    const uint32_t shown = os_time_ms();
     if (!config_start()) { /* CFG-05 */
         snprintf(notice, sizeof notice, "No settings file: using the defaults");
     }
     load_home();
+    while (os_time_ms() - shown < SPLASH_MS) {
+        os_sleep_ms(TICK_MS);
+    }
     show_home();
     port_log("Kernel running; Home is shown");
+    files_log("EmbrinOS started");
 
     for (;;) {
         char text[48];

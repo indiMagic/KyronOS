@@ -23,6 +23,11 @@ add_executable(embrinos
     src/console.c
     src/flash.c
     src/media.c
+    src/audio.c
+    src/jpeg.c
+    vendor/bsp/Components/wm8994/wm8994.c
+    vendor/bsp/Components/wm8994/wm8994_reg.c
+    ../../kernel/services/media/media.c
     src/usb.c
     vendor/usbh/Core/Src/usbh_core.c
     vendor/usbh/Core/Src/usbh_ctlreq.c
@@ -34,11 +39,16 @@ add_executable(embrinos
     vendor/hal/src/stm32h7xx_hal_hcd.c
     vendor/hal/src/stm32h7xx_ll_usb.c
     ../../kernel/services/storage/fat.c
+    ../../kernel/services/storage/files.c
+    ../../third_party/littlefs/lfs.c
+    ../../third_party/littlefs/lfs_util.c
     ../../kernel/services/manage/manage.c
     ../../kernel/services/config/config.c
     ../../kernel/services/sign/sign.c
     ../../kernel/services/sign/sha256.c
     ../../kernel/services/sign/pubkey.c
+    ../../kernel/services/splash/splash.c
+    ../../kernel/services/splash/logo.c
     ../../third_party/micro-ecc/uECC.c
     vendor/bsp/STM32H747I-DISCO/stm32h747i_discovery_sd.c
     vendor/hal/src/stm32h7xx_hal_sd.c
@@ -104,9 +114,12 @@ target_include_directories(embrinos PRIVATE
     ../../kernel/services/graphics
     ../../kernel/services/home
     ../../kernel/services/storage
+    ../../kernel/services/media
+    ../../third_party/littlefs
     ../../kernel/services/manage
     ../../kernel/services/sign
     ../../kernel/services/config
+    ../../kernel/services/splash
     ../../third_party/micro-ecc
     ../../third_party/FreeRTOS/include
     ../../third_party/FreeRTOS/portable/GCC/ARM_CM7/r0p1
@@ -118,6 +131,7 @@ target_include_directories(embrinos SYSTEM PRIVATE
     vendor/bsp/STM32H747I-DISCO
     vendor/bsp/Components/Common
     vendor/bsp/Components/mt25tl01g
+    vendor/bsp/Components/wm8994
     vendor/usbh/Core/Inc
     vendor/usbh/MSC/Inc
     vendor/bsp/Components/is42s32800j
@@ -145,3 +159,10 @@ target_link_options(embrinos PRIVATE
     ${CPU_FLAGS} -T${LINKER_SCRIPT} --specs=nano.specs --specs=nosys.specs
     -Wl,--gc-sections -Wl,-Map=embrinos.map -Wl,--print-memory-usage -Wl,--no-warn-rwx-segments
 )
+
+# LittleFS with fixed buffers and without its own messages.
+target_compile_definitions(embrinos PRIVATE LFS_NO_MALLOC LFS_NO_DEBUG LFS_NO_WARN LFS_NO_ERROR
+    LFS_NO_ASSERT)
+
+# Pictures are decoded and turned for the panel many times a second: optimise these always.
+set_source_files_properties(src/jpeg.c src/display.c PROPERTIES COMPILE_OPTIONS -O2)

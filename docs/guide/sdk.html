@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>EmbrinOS SDK 0.8</title>
+<link rel="stylesheet" href="../brand/cover.css">
+<style>
+/* Printed to docs/EmbrinOS_SDK.pdf by tools/make-docs.py. */
+@font-face { font-family: Inter; src: url(Inter.ttf); font-weight: 100 900; }
+@page { size: A4; margin: 17mm 17mm 18mm;
+  @bottom-left { content: "EmbrinOS SDK 0.8  \00B7  Codewave Labs"; font: 8pt Inter, sans-serif; color: #8e8e93; }
+  @bottom-right { content: counter(page); font: 8pt Inter, sans-serif; color: #8e8e93; } }
+@page :first { margin: 0; @bottom-left { content: none; } @bottom-right { content: none; } }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: Inter, sans-serif; color: #18181a; font-size: 10pt; line-height: 1.5;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+h1 { font-size: 26pt; line-height: 1.15; letter-spacing: -.02em; margin-bottom: 2mm; }
+h2 { font-size: 14pt; margin: 5.5mm 0 2.5mm; letter-spacing: -.01em; break-after: avoid; }
+h3 { font-size: 10.5pt; margin: 4mm 0 1.5mm; break-after: avoid; }
+p { margin-bottom: 2.6mm; }
+.lead { font-size: 11.5pt; color: #3a3a3c; margin-bottom: 4mm; }
+table { width: 100%; border-collapse: collapse; font-size: 8.8pt; margin-bottom: 3mm; }
+tr { break-inside: avoid; }
+th { text-align: left; font-size: 7.6pt; text-transform: uppercase; letter-spacing: .05em; color: #6e6e73;
+  padding: 1.4mm 2mm; border-bottom: 1.2pt solid #18181a; }
+td { padding: 1.3mm 2mm; border-bottom: .6pt solid #e2e2e6; vertical-align: top; }
+code { font-family: Consolas, monospace; font-size: .93em; background: #f0f0f3; padding: 0 1mm; border-radius: 1mm; }
+pre { font-family: Consolas, monospace; font-size: 8.3pt; line-height: 1.33; background: #f5f5f7;
+  border-radius: 2.5mm; padding: 3.5mm 4.5mm; margin-bottom: 3mm; white-space: pre-wrap; break-inside: avoid; }
+ol, ul { padding-left: 5mm; margin-bottom: 3mm; }
+li { margin-bottom: 1.2mm; }
+.note { border-left: 2.4pt solid #ff9f0a; padding: .5mm 0 .5mm 4mm; margin: 3mm 0; break-inside: avoid; }
+</style>
+</head>
+<body>
+
+<!--cover-->
+<section class="cv">
+<div class="cv-tiles"><i></i><i></i><i></i><i></i></div>
+<img class="cv-logo" src="../brand/logo-horizontal-white.png" alt="EmbrinOS">
+<div class="cv-kind">Developer kit</div>
+<h1>Software<br>Development Kit</h1>
+<p class="cv-lead">Write, build, sign and install apps for EmbrinOS on the STM32H747I-DISCO.</p>
+<div class="cv-screens cv-4"><img src="img/calculator.png" alt=""><img src="img/paint.png" alt=""><img src="img/skyglide.png" alt=""><img src="img/sound.png" alt=""></div>
+<div class="cv-foot">
+<div><span>Author</span><b>Indeep Sidhu</b></div>
+<div><span>Company</span><b>Codewave Labs, Canada</b></div>
+<div><span>Email</span><b>indeep@indeepsidhu.com</b></div>
+<div><span>Release</span><b>SDK 0.8<br>17 December 2026</b></div>
+</div>
+</section>
+<!--/cover-->
+
+<img src="../brand/logo-horizontal.png" alt="EmbrinOS" style="height: 11mm; display: block; margin-bottom: 7mm">
+<h1>EmbrinOS SDK 0.8</h1>
+<p class="lead">How to write, build, sign and install an app (a <b>Pod</b>) for EmbrinOS on the STM32H747I-DISCO board. KGate API 0.8, 17 December 2026.<br>Indeep Sidhu &middot; Codewave Labs, Canada &middot; indeep@indeepsidhu.com</p>
+
+<h2>1. What a Pod is</h2>
+<p>A Pod is a C program built on its own. Its code runs straight from external flash. It runs one at a time, unprivileged, inside memory protection, and reaches the system only through <b>KGate</b> calls. When it ends, its RAM and drawing frame are erased.</p>
+<table>
+<tr><th>Item</th><th>Value</th></tr>
+<tr><td>Processor</td><td>Cortex-M7 at 400 MHz, hardware floating point (double precision)</td></tr>
+<tr><td>Drawing area</td><td>800 &times; 432 pixels, RGB565. The 48-pixel bar above it, with the Home button, belongs to the system.</td></tr>
+<tr><td>Code, constants and icon</td><td>Up to 96 MB of external flash; all apps together 101 MB</td></tr>
+<tr><td>Stack, variables and heap</td><td>Together up to 256 KB of internal RAM. Stack and heap default to 16 KB each.</td></tr>
+<tr><td>Drawing frame</td><td>1 MB of SDRAM; the SDK library uses 675 KB of it</td></tr>
+<tr><td>Name</td><td>Up to 31 characters</td></tr>
+</table>
+
+<h2>2. What you need</h2>
+<ul>
+<li>The EmbrinOS project folder. A Pod build uses <code>user/sdk</code>, <code>kernel/include</code>, <code>tools</code> and <code>hardware/stm32h747-disco</code>.</li>
+<li>CMake 3.22 or later, Ninja and <code>arm-none-eabi-gcc</code> (all come with the STM32Cube bundles).</li>
+<li>Python 3, plus the <code>cryptography</code> package for signing.</li>
+<li>For loading over USB (ST-LINK) instead of SD card: STM32CubeProgrammer.</li>
+<li>A board running an EmbrinOS with KGate 0.6. An older system refuses apps built with this SDK.</li>
+</ul>
+
+<h2 style="break-before: page; margin-top: 0">3. Your first app</h2>
+<p>Make a folder <code>user/pods/counter</code> with four files.</p>
+<h3>src/main.c</h3>
+<pre>#include &lt;stdio.h&gt;
+
+#include "pg.h"
+
+int pod_main(void)
+{
+    int count = 0;
+    char line[32];
+
+    for (;;) {
+        pg_touch_t touch = pg_frame(20); /* 50 frames a second */
+        if (touch.pressed) {
+            count++;
+        }
+        pg_background(PG_BLACK, PG_BLACK);
+        snprintf(line, sizeof line, "%d taps", count);
+        pg_text_centred(PG_W / 2, 180, 64, PG_WHITE, line);
+        pg_show();
+    }
+}</pre>
+<h3>CMakeLists.txt</h3>
+<pre>cmake_minimum_required(VERSION 3.22)
+project(counter_pod C)
+set(CMAKE_C_STANDARD 11)
+
+include(${CMAKE_CURRENT_SOURCE_DIR}/../../sdk/pod.cmake)
+embrin_add_pod(counter NAME "Counter" PLACE 12 ICON icon.png SOURCES src/main.c)</pre>
+<h3>CMakePresets.json and icon.png</h3>
+<p>Copy <code>CMakePresets.json</code> from <code>user/pods/hello</code> unchanged. The icon is a 96 &times; 96 PNG, 8-bit RGB or RGBA, not interlaced.</p>
+<h3>Build</h3>
+<pre>cmake --preset release
+cmake --build --preset release</pre>
+<p>The result is <code>user/kpod/counter.kpod</code>. Linker warnings such as <i>_write is not implemented</i> are expected and harmless.</p>
+
+<h3>Options of embrin_add_pod</h3>
+<table>
+<tr><th>Option</th><th>Meaning</th></tr>
+<tr><td><code>NAME</code></td><td>Name shown on Home</td></tr>
+<tr><td><code>PLACE</code></td><td>The 128 KB flash block (0&ndash;807) the app is linked for. The Menu can install it elsewhere if that block is taken.</td></tr>
+<tr><td><code>ICON</code>, <code>SOURCES</code></td><td>Icon picture and C files</td></tr>
+<tr><td><code>STACK</code>, <code>HEAP</code></td><td>Sizes in bytes; 16384 if left out</td></tr>
+</table>
+<p>For the maths library add <code>target_link_libraries(counter PRIVATE m)</code>.</p>
+
+<h2>4. Signing</h2>
+<p>The Menu installs only signed files. Run this once:</p>
+<pre>python tools/kpod-sign.py keygen</pre>
+<p>It saves a private key in <code>~/.embrinos/signing-key.pem</code> and writes the matching public key into the system. Every later build signs by itself. Keep a copy of the private key and never put it in the project.</p>
+<div class="note"><b>A board accepts only the key its system was built with.</b> If you are not the owner of that key, either send your unsigned app to the owner to sign, or generate your own key and then rebuild EmbrinOS and load it on your own board. With no key at all, a build still works but the file is not signed. With a key that does not match the project's public key, the build stops with an error.</div>
+
+<h2>5. Installing</h2>
+<h3>From SD card or USB drive</h3>
+<ol>
+<li>Copy the <code>.kpod</code> file to a FAT32 SD card, or a USB drive on connector CN1 with a micro-USB OTG adapter.</li>
+<li>On Home, tap <b>Menu</b>, then <b>Install</b>, pick the file and confirm. Do not switch off while it writes.</li>
+</ol>
+<p>The same Menu uninstalls apps, and its <b>Erase all</b> clears the whole external flash after asking twice. It loads a whole file first, so it can install apps of up to 24 MB; install larger ones from the PC.</p>
+<h3>From the PC, while developing</h3>
+<pre>hardware/stm32h747-disco/install-pod.ps1 -Pods counter
+hardware/stm32h747-disco/run-ram.ps1</pre>
+<p>The first command builds the app and writes it at its <code>PLACE</code> over ST-LINK. It stops the running system, and the second starts it again. It does not check the signature, and it refuses to overwrite another app.</p>
+<h3>From a HEX file</h3>
+<p><code>python tools/hex2kpod.py app.hex --elf app.elf</code> makes a signed <code>.kpod</code> from the HEX file of a Pod built with this SDK. Without <code>--elf</code> the app can only be installed at the address it was linked for. Ordinary bare-chip firmware cannot be turned into a Pod.</p>
+
+<h2>6. Drawing and touch: pg.h</h2>
+<p>You draw into your own frame, then send it to the screen. Coordinates start at the top left of the drawing area. Sizes are <code>PG_W</code> (800) and <code>PG_H</code> (432).</p>
+<table>
+<tr><th>Function</th><th>Does</th></tr>
+<tr><td><code>pg_background(top, bottom)</code></td><td>Fills the frame with a vertical gradient</td></tr>
+<tr><td><code>pg_rect(x, y, w, h, color)</code></td><td>Rectangle</td></tr>
+<tr><td><code>pg_round(x, y, w, h, radius, top, bottom, alpha)</code></td><td>Rounded rectangle; alpha 0&ndash;255</td></tr>
+<tr><td><code>pg_circle(cx, cy, radius, color, alpha)</code></td><td>Smooth circle</td></tr>
+<tr><td><code>pg_glow(cx, cy, radius, color, alpha)</code></td><td>Circle fading from its centre</td></tr>
+<tr><td><code>pg_line(x0, y0, x1, y1, width, color)</code></td><td>Line with round ends</td></tr>
+<tr><td><code>pg_text(x, y, size, color, text)</code></td><td>Text; size is the letter height in pixels</td></tr>
+<tr><td><code>pg_text_centred(cx, y, size, color, text)</code>, <code>pg_text_width(size, text)</code></td><td>Centred text; width of text</td></tr>
+<tr><td><code>pg_image(x, y, image, scale)</code></td><td>Picture with up to 256 colours, made by <code>tools/image2c.py</code></td></tr>
+<tr><td><code>pg_pixels()</code></td><td>The frame itself, for your own pixel work</td></tr>
+<tr><td><code>pg_show()</code>, <code>pg_show_rect(x, y, w, h)</code></td><td>Sends all or part of the frame to the screen</td></tr>
+<tr><td><code>pg_frame(period_ms)</code></td><td>Waits for the next frame and returns touch: <code>down</code>, <code>pressed</code> (new touch), <code>x</code>, <code>y</code></td></tr>
+<tr><td><code>pg_random(limit)</code></td><td>Number from 0 to limit&minus;1, for games only</td></tr>
+</table>
+<p>Colours: <code>PG_RGB(r, g, b)</code>, or <code>PG_BLACK</code>, <code>PG_WHITE</code>, <code>PG_CARD</code>, <code>PG_RAISED</code>, <code>PG_GREY</code>, <code>PG_BLUE</code>, <code>PG_GREEN</code>, <code>PG_ORANGE</code>, <code>PG_RED</code>, <code>PG_YELLOW</code>.</p>
+<p>For speed, show only the part that changed with <code>pg_show_rect</code>.</p>
+
+<h2>7. System calls: embrin/kgate.h</h2>
+<table>
+<tr><th>Call</th><th>Does</th></tr>
+<tr><td><code>kg_version()</code></td><td>API version, (major &lt;&lt; 16) | minor</td></tr>
+<tr><td><code>kg_time_ms()</code></td><td>Milliseconds since start-up</td></tr>
+<tr><td><code>kg_sleep_ms(ms)</code></td><td>Waits; at most 60 000 ms in one call</td></tr>
+<tr><td><code>kg_log(text, len)</code></td><td>Writes to the serial log; at most 100 characters</td></tr>
+<tr><td><code>kg_exit(code)</code></td><td>Ends the app. Returning from <code>pod_main</code> does the same.</td></tr>
+<tr><td><code>kg_screen_size()</code></td><td>Drawing area, (width &lt;&lt; 16) | height</td></tr>
+<tr><td><code>kg_fill_rect(x, y, w, h, color)</code></td><td>Fills a rectangle directly on screen</td></tr>
+<tr><td><code>kg_draw_text(x, y, text, len, color)</code></td><td>Simple text on screen; at most 64 characters</td></tr>
+<tr><td><code>kg_blit(x, y, w, h, pixels, stride)</code></td><td>Copies RGB565 pixels to the screen</td></tr>
+<tr><td><code>kg_touch()</code></td><td>Touch state; read with the <code>KG_TOUCH_</code> macros</td></tr>
+<tr><td><code>kg_sensor(id, out)</code></td><td>Reads a sensor (section 8)</td></tr>
+</table>
+<p><code>kg_log</code>, <code>kg_fill_rect</code>, <code>kg_draw_text</code>, <code>kg_blit</code> and <code>kg_sensor</code> return a negative number on failure. Every pointer you pass must point into your own memory.</p>
+
+<h2>8. Sensors and ports</h2>
+<p>Each device works only if it is switched on in the board's <code>embrin.cfg</code>. <b>Always check the result:</b> a negative number means off, not available or failed.</p>
+<h3>Sensors</h3>
+<table>
+<tr><th>Call</th><th>Fills</th><th>Switch</th></tr>
+<tr><td><code>kg_sensor(KG_SENSOR_SOUND, &amp;s)</code></td><td><code>kg_sound_t</code>: <code>rate</code> and the latest 512 microphone <code>samples</code></td><td><code>mic</code></td></tr>
+<tr><td><code>kg_sensor(KG_SENSOR_CHIP, &amp;c)</code></td><td><code>kg_chip_t</code>: <code>temperature_mc</code>, <code>supply_mv</code>, <code>battery_mv</code></td><td><code>chip</code></td></tr>
+<tr><td><code>kg_sensor(KG_SENSOR_CONTROLS, &amp;k)</code></td><td><code>kg_controls_t</code>: <code>pressed</code>, bits <code>KG_CONTROL_UP</code>, <code>DOWN</code>, <code>LEFT</code>, <code>RIGHT</code>, <code>SELECT</code>, <code>BUTTON</code></td><td><code>controls</code></td></tr>
+</table>
+<h3>Header-pin ports (3.3 V)</h3>
+<table>
+<tr><th>Calls</th><th>Pins</th><th>Switch</th></tr>
+<tr><td><code>kg_serial_write(data, len)</code><br><code>kg_serial_read(data, room)</code>: returns at once with what has arrived</td><td>TX D1, RX D0. RS232 needs a MAX3232-type converter.</td><td><code>uart8</code></td></tr>
+<tr><td><code>kg_i2c(address, tx, tx_len, rx, rx_len)</code>: 7-bit address, writes then reads</td><td>SCL D15, SDA D14. Shared with the touch screen; on-board chip addresses are refused.</td><td><code>i2c4</code></td></tr>
+<tr><td><code>kg_spi(tx, rx, len)</code>: master, mode 0</td><td>SCK D13, MOSI D11, MISO D12, CS D10</td><td><code>spi5</code></td></tr>
+<tr><td><code>kg_can_send(id, data, len)</code><br><code>kg_can_receive(&amp;id, data)</code>: 11-bit id, up to 8 bytes</td><td>TX STMod+ 19, RX STMod+ 20. Needs a CAN transceiver.</td><td><code>can1</code></td></tr>
+<tr><td><code>kg_pwm(channel, hz, permille)</code>: 16&ndash;100 000 Hz, 0 stops</td><td>Channel 0 D3, 1 D5, 2 D9</td><td><code>pwm</code></td></tr>
+<tr><td><code>kg_adc_mv(0)</code>: millivolts, 0&ndash;3300</td><td>A0</td><td><code>adc</code></td></tr>
+<tr><td><code>kg_gpio_write(channel, level)</code><br><code>kg_gpio_read(channel)</code></td><td>Channel 0 D2, 1 D4, 2 D7, 3 D8</td><td><code>gpio</code></td></tr>
+</table>
+<p>One transfer is at most 1024 bytes. Buffers that receive data must be in your RAM, not constants. Ports are shut down when the app ends.</p>
+
+<h3>Switching drivers: embrin.cfg</h3>
+<p>Edit <code>hardware/stm32h747-disco/embrin.cfg</code>, run <code>write-config.ps1</code>; it applies at the next start. A driver that is off uses no RAM and no pins. All header ports are off by default.</p>
+<pre>[drivers]
+mic   = on
+uart8 = on
+can1  = on
+
+[uart8]
+baud     = 115200
+loopback = no      # yes: hears itself, to test without wires
+
+[spi5]
+speed    = 1000000
+
+[can1]
+speed    = 500000  # 125000, 250000, 500000 or 1000000
+loopback = no</pre>
+
+<h2>9. Saving files</h2>
+<p>Each app has its own folder in a 26 MB LittleFS file system on the external flash, and can see no other. There is no fixed share: any app may use whatever is free. Files stay when the app ends and when the power is off. <b>Every change happens completely or not at all</b>, even if the power goes during it.</p>
+<table>
+<tr><th>Call</th><th>Does</th></tr>
+<tr><td><code>kg_file_save(name, data, len)</code></td><td>Replaces the whole file. The simplest way to keep settings or a game.</td></tr>
+<tr><td><code>kg_file_write(name, offset, data, len)</code></td><td>Writes part of a file, making or lengthening it</td></tr>
+<tr><td><code>kg_file_read(name, offset, buffer, len)</code></td><td>Returns the bytes read, 0 at the end</td></tr>
+<tr><td><code>kg_file_size(name)</code>, <code>kg_file_remove(name)</code></td><td>Size of a file; remove it</td></tr>
+<tr><td><code>kg_file_list(index, name)</code></td><td>Name of file number <code>index</code></td></tr>
+<tr><td><code>kg_file_room()</code></td><td>Free bytes of the storage, shared by all apps</td></tr>
+</table>
+<p>Names are 1 to 31 letters, digits, spaces, dots, dashes or underscores; there are no sub-folders. One call moves at most 4096 bytes. A negative result is an error: <code>KG_ERR_NAME</code>, <code>KG_ERR_MISSING</code>, <code>KG_ERR_FULL</code> or <code>KG_ERR_FILE</code>.</p>
+<pre>uint32_t best = 0;
+if (kg_file_read("best", 0, &amp;best, sizeof best) != sizeof best) {
+    best = 0;                                /* first run */
+}
+/* ... play ... */
+kg_file_save("best", &amp;best, sizeof best);</pre>
+<p>Saving takes a moment because flash has to be erased, so save when something changes, not every frame. The files belong to the app's name: an app installed again, or another with the same name, finds them. Uninstalling does not yet remove them.</p>
+
+<h2>10. Memory: how much there is, and how much is left</h2>
+<table>
+<tr><th>Memory</th><th>Most</th><th>How to get it</th></tr>
+<tr><td>Code and constants (flash)</td><td>96 MB</td><td>Automatic; <code>const</code> data stays here</td></tr>
+<tr><td>Own RAM: stack, variables, heap (fast)</td><td>256 KB</td><td><code>STACK</code> and <code>HEAP</code> in the build file</td></tr>
+<tr><td>Big memory (external RAM, slower)</td><td>16 MB</td><td><code>kg_big_memory(&amp;size)</code></td></tr>
+<tr><td>Drawing frame</td><td>1 MB</td><td>Used by the drawing library</td></tr>
+</table>
+<p><b>When you build</b>, the last lines show how much of the 96 MB of flash (<code>CODE</code>) and 256 KB of RAM (<code>RAM</code>) the app takes. <b>While it runs</b>, include <code>pod_memory.h</code>:</p>
+<pre>pod_memory_t m;
+pod_memory(&amp;m);   /* m.heap_free, m.stack_free, m.ram_used, m.ram_max */</pre>
+<p>For a large heap, raise <code>HEAP</code> (for example <code>HEAP 196608</code>) until the build's RAM figure nears 256 KB. For still more, ask for the big memory:</p>
+<pre>uint32_t size;
+uint8_t *big = kg_big_memory(&amp;size);   /* zeroed; NULL if there is none */</pre>
+<p>It is one plain block, not part of <code>malloc</code>, and it is wiped when the app ends. You can draw from it with <code>kg_blit</code>; data for files and ports can be sent from it, but what they read back goes into your own RAM.</p>
+
+<h2>11. Rules and troubleshooting</h2>
+<ul>
+<li><b>Keep calling the system.</b> An app that runs 5 seconds without any KGate call is stopped. <code>pg_frame</code> in your main loop is enough.</li>
+<li><b>Touch only your own memory.</b> Anything else stops the app, and Home shows the reason. A stack overflow ends the same way.</li>
+<li><b>Home can end your app at any moment</b>, with no warning.</li>
+<li><b>Variables are erased</b> when the app ends. Keep what must survive in a file (section 9).</li>
+</ul>
+<table>
+<tr><th>Problem</th><th>Check</th></tr>
+<tr><td>Menu refuses the file</td><td>Is it signed with the key this board's system was built with? Is the system new enough (KGate 0.6)?</td></tr>
+<tr><td>A device call returns a negative number</td><td>Is the driver on in <code>embrin.cfg</code>, and was the board restarted?</td></tr>
+<tr><td>"was stopped: it did not respond"</td><td>A long loop with no system call</td></tr>
+<tr><td>Serial log</td><td><code>monitor.ps1</code>, 115200 baud, over the ST-LINK USB cable</td></tr>
+</table>
+
+<h2>12. Movies, sound and pictures (KGate 0.7, 0.8)</h2>
+<p>The <b>Movies</b> app plays videos from an SD card or USB drive (FAT32), from the top folder or a <code>movies</code> folder, with sound on the headphone jack. It plays two kinds of file, each up to 2 GB:</p>
+<ul>
+<li><b>.avi</b> files as they are, if the pictures are <b>motion JPEG</b> (MJPG) and the sound is uncompressed PCM, 48 kHz, 16-bit, mono or stereo. Up to 30 pictures a second; width and height multiples of 16, at most 800&times;480.</li>
+<li><b>.emv</b> files made on the PC from any other video (needs ffmpeg). The board cannot decode MP4 itself:</li>
+</ul>
+<pre>python tools/movie.py holiday.mp4</pre>
+<p>An <code>.emv</code> picture is 768&times;432 at 24 frames a second, about 0.6 to 0.9 MB for each second.</p>
+<p><b>Controls.</b> While playing, tap the left side of the picture to go back ten seconds, the right side to go on ten seconds, and the middle to pause. When paused there are buttons for Stop, Play, &minus;10s, +10s, Full and volume, and a tap on the progress bar jumps to that place in the film. <b>Full</b> hides the bar at the top so the picture has the whole screen; hold the top right corner for two seconds to leave the app. The picture is not enlarged: a 768&times;432 film keeps thin black borders. A file of 800&times;448 nearly fills the screen.</p>
+<p>The player reads half a second ahead so that sound never waits for a picture. A jump finds the nearest picture by its share of the file, so the time shown can be off by a second or two.</p>
+<table>
+<tr><th>Call</th><th>What it does</th></tr>
+<tr><td><code>kg_media_open, _name, _play, _read, _seek, _close</code></td><td>Lists and reads the <code>.emv</code> and <code>.avi</code> files of a card or drive. No other files can be opened. <code>_seek</code> may go anywhere in the file.</td></tr>
+<tr><td><code>kg_audio_start, _write, _played, _pause, _volume, _stop</code></td><td>48 kHz, 16-bit stereo. <code>_write</code> takes what fits in its queue of about 0.7 s; <code>_played</code> is the clock to show pictures by.</td></tr>
+<tr><td><code>kg_picture(jpeg, len, x, y)</code></td><td>Draws a JPEG with the chip's decoder: baseline colour, width and height multiples of 16.</td></tr>
+<tr><td><code>kg_screen_full(on)</code> (0.8)</td><td>Gives the app the whole 800&times;480 screen without the bar at the top, or takes the bar back. Drawing and touches then count from the screen's corner, and the screen is cleared. While it is on, holding the top right corner for two seconds closes the app.</td></tr>
+</table>
+<p>The driver <code>audio = on</code> in <code>embrin.cfg</code> allows sound.</p>
+
+<h2>13. Not in this release</h2>
+<p>Apps cannot yet use other files on the SD card, sound input from the jack, the clock and calendar, true random numbers, analog output, the watchdog, pulse counting, a second serial port, Ethernet, USB as a device or serial adapter, the camera, or DMA directly. There is no WebAssembly support and no ESP32-S3 version.</p>
+<p>The API only grows: existing calls are never changed or removed. An app runs on a system with the same or a later KGate version. KGate 0.2 added screen size, fill and text; 0.3 blit and touch; 0.4 sensors; 0.5 the header-pin ports; 0.6 files and big memory; 0.7 movie files, sound and pictures; 0.8 the full screen.</p>
+
+</body>
+</html>

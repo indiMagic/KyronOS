@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 #define KG_API_MAJOR 0
-#define KG_API_MINOR 5
+#define KG_API_MINOR 8
 
 /* Native ARM ABI: "svc #KG_SVC", call number in r12, arguments in r0-r3, result in r0. */
 #define KG_SVC 0x4B
@@ -23,6 +23,61 @@
 #define KG_CALL_TOUCH 9       /* since 0.3 */
 #define KG_CALL_SENSOR 10     /* since 0.4 */
 #define KG_CALL_IO 11         /* since 0.5 */
+#define KG_CALL_FILE 12       /* since 0.6 */
+#define KG_CALL_BIG_MEMORY 13 /* since 0.6 */
+#define KG_CALL_MEDIA 14      /* since 0.7 */
+#define KG_CALL_AUDIO 15      /* since 0.7 */
+#define KG_CALL_PICTURE 16    /* since 0.7 */
+#define KG_CALL_SCREEN_FULL 17 /* since 0.8 */
+
+/* Operations of KG_CALL_MEDIA: movie files (.emv and .avi) on a memory card or USB drive, in its top
+ * folder and its "movies" folder. Append only. */
+#define KG_MEDIA_OPEN 0  /* index: KG_MEDIA_SD or KG_MEDIA_USB; returns the number of movies */
+#define KG_MEDIA_NAME 1  /* index: which movie; buf: its name */
+#define KG_MEDIA_PLAY 2  /* index: which movie; returns its size in bytes */
+#define KG_MEDIA_READ 3  /* buf: the next len bytes; returns how many, 0 at the end */
+#define KG_MEDIA_SEEK 4  /* index: the position the next read starts at */
+#define KG_MEDIA_CLOSE 5
+
+#define KG_MEDIA_SD 0U
+#define KG_MEDIA_USB 1U
+#define KG_MEDIA_NAME_MAX 63U
+#define KG_MEDIA_READ_MAX 0x100000U /* most bytes of one read */
+
+/* Errors of the kg_media_ calls. */
+#define KG_ERR_MEDIA (-1)   /* nothing open, a bad argument or a read that failed */
+#define KG_ERR_ABSENT (-2)  /* no card or drive */
+#define KG_ERR_FORMAT (-3)  /* not FAT16 or FAT32 */
+#define KG_ERR_OFF (-4)     /* switched off in embrin.cfg */
+
+/* Argument of KG_CALL_MEDIA. */
+typedef struct {
+    uint32_t op, index;
+    uint32_t buf, len;
+} kg_media_t;
+
+/* Operations of KG_CALL_AUDIO: sound on the headphone jack, 16-bit stereo. Append only. */
+#define KG_AUDIO_START 0  /* count: samples per second, which must be KG_AUDIO_RATE */
+#define KG_AUDIO_WRITE 1  /* buf: count frames (left, right); returns how many were taken */
+#define KG_AUDIO_PLAYED 2 /* returns the frames played since the start */
+#define KG_AUDIO_PAUSE 3  /* count: 1 to pause, 0 to go on */
+#define KG_AUDIO_VOLUME 4 /* count: 0 to 100 */
+#define KG_AUDIO_STOP 5
+
+#define KG_AUDIO_RATE 48000U
+
+/* Argument of KG_CALL_AUDIO. */
+typedef struct {
+    uint32_t op;
+    uint32_t buf, count;
+} kg_audio_t;
+
+/* Argument of KG_CALL_PICTURE: decode a JPEG to the screen with its top left corner at (x, y).
+ * Baseline colour JPEG whose width is a multiple of 16 and height of 16. */
+typedef struct {
+    uint32_t data, len;
+    int16_t x, y;
+} kg_picture_t;
 
 /* Operations of KG_CALL_IO. Append only. Each needs its driver switched on in embrin.cfg. */
 #define KG_IO_SERIAL_WRITE 0 /* tx: bytes to send */
@@ -44,6 +99,32 @@ typedef struct {
     uint32_t tx, tx_len; /* address and length of what is sent */
     uint32_t rx, rx_len; /* address and room for what comes back, in the Pod's RAM */
 } kg_io_t;
+
+/* Operations of KG_CALL_FILE, on the Pod's own files. Append only. */
+#define KG_FILE_READ 0   /* buf: what is read from offset */
+#define KG_FILE_WRITE 1  /* buf: what is written at offset */
+#define KG_FILE_SAVE 2   /* buf: the new contents of the whole file */
+#define KG_FILE_SIZE 3
+#define KG_FILE_REMOVE 4
+#define KG_FILE_LIST 5   /* offset: which file; buf: its name */
+#define KG_FILE_ROOM 6   /* free bytes of the storage */
+
+#define KG_FILE_MAX 4096U    /* most bytes of one operation */
+#define KG_FILE_NAME_MAX 31U /* letters of a file name */
+
+/* Errors of the kg_file_ calls. */
+#define KG_ERR_FILE (-1)    /* no file system, or a bad argument */
+#define KG_ERR_NAME (-2)    /* a name that is not allowed */
+#define KG_ERR_MISSING (-3) /* no such file */
+#define KG_ERR_FULL (-4)    /* no room left in the storage */
+
+/* Argument of KG_CALL_FILE. */
+typedef struct {
+    uint32_t op;
+    uint32_t name, name_len; /* address and length of the file's name */
+    uint32_t offset;
+    uint32_t buf, len;       /* address and length of the data, or room for it */
+} kg_file_t;
 
 /* Sensors for KG_CALL_SENSOR, each with the structure it fills. Append only. */
 #define KG_SENSOR_SOUND 0    /* kg_sound_t */
@@ -140,5 +221,55 @@ int32_t kg_adc_mv(uint32_t channel);
 int32_t kg_gpio_write(uint32_t channel, int level);
 /* Makes a pin an input and returns its level. */
 int32_t kg_gpio_read(uint32_t channel);
+
+/* Gives the Pod a large block of external RAM, zeroed, and its size; NULL and 0 if there is
+ * none. It is slower than the Pod's own RAM and is wiped when the Pod ends. */
+void *kg_big_memory(uint32_t *size);
+
+/* The Pod's own files, kept after it ends. Each change happens completely or not at all. */
+/* Reads up to len bytes from offset; returns how many, 0 at the end. */
+int32_t kg_file_read(const char *name, uint32_t offset, void *buffer, uint32_t len);
+/* Writes len bytes at offset, making or lengthening the file; returns len. */
+int32_t kg_file_write(const char *name, uint32_t offset, const void *data, uint32_t len);
+/* Replaces the whole file; returns len. */
+int32_t kg_file_save(const char *name, const void *data, uint32_t len);
+/* Returns a file's size. */
+int32_t kg_file_size(const char *name);
+/* Removes a file; returns 0. */
+int32_t kg_file_remove(const char *name);
+/* Copies the name of file number index, with its ending 0; returns its length. */
+int32_t kg_file_list(uint32_t index, char name[KG_FILE_NAME_MAX + 1U]);
+/* Returns the free bytes of the storage, which all Pods share. */
+int32_t kg_file_room(void);
+
+/* Opens the card or drive; returns how many movies it holds. */
+int32_t kg_media_open(uint32_t source);
+/* Copies the name of movie number index, with its ending 0; returns its length. */
+int32_t kg_media_name(uint32_t index, char name[KG_MEDIA_NAME_MAX + 1U]);
+/* Starts reading movie number index; returns its size. */
+int32_t kg_media_play(uint32_t index);
+/* Reads the next bytes of the movie; returns how many, 0 at the end. */
+int32_t kg_media_read(void *buffer, uint32_t len);
+/* Moves to a position in the movie; returns 0. */
+int32_t kg_media_seek(uint32_t position);
+/* Lets go of the card or drive. */
+int32_t kg_media_close(void);
+
+/* Starts sound output at KG_AUDIO_RATE; returns 0. */
+int32_t kg_audio_start(uint32_t rate);
+/* Queues frames of left and right samples; returns how many fitted, possibly 0. */
+int32_t kg_audio_write(const int16_t *samples, uint32_t frames);
+/* Returns how many frames have been played since kg_audio_start. */
+int32_t kg_audio_played(void);
+int32_t kg_audio_pause(int paused);
+int32_t kg_audio_volume(uint32_t percent);
+int32_t kg_audio_stop(void);
+
+/* Decodes a JPEG to the screen; returns (width << 16) | height, or a negative error. */
+int32_t kg_picture(const void *jpeg, uint32_t len, int x, int y);
+/* Since 0.8: a non-zero "on" gives the Pod the whole screen, without the bar at the top; drawing
+ * and touches then count from the screen's corner. The screen is cleared either way. While on,
+ * holding the top right corner for two seconds closes the Pod. */
+int32_t kg_screen_full(int on);
 
 #endif

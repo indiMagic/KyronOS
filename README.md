@@ -1,4 +1,10 @@
+<img src="docs/brand/logo-horizontal.png" alt="EmbrinOS" width="340">
+
 # EmbrinOS
+
+Indeep Sidhu · Codewave Labs, Canada · indeep@indeepsidhu.com
+
+Documents: [Guide](docs/EmbrinOS_Guide.pdf) · [SDK](docs/EmbrinOS_SDK.pdf) · [Specification](docs/KyronOS_SRS.pdf) · [Pod structure](docs/POD_STRUCTURE.md) · [Branding](docs/BRANDING.md)
 
 A small operating system for microcontrollers: hardware drivers in the firmware, a FreeRTOS-based
 kernel, and sandboxed apps (Pods) shown as icons on a Home screen. Specification:
@@ -45,7 +51,7 @@ variables and heap use RAM, and that RAM is erased when the Pod ends for any rea
 | 9 | `chip` (Chip Monitor) | Processor temperature, supply and backup battery voltage |
 | 10 | `controls` (Control Pad) | Joystick and button, with a reaction test |
 
-Pods share 15.75 MB of flash in 128 KB blocks; one Pod can be up to 14 MB, and the Menu moves it
+Pods share 101 MB of flash in 128 KB blocks; one Pod can be up to 96 MB, and the Menu moves it
 to wherever there is room. The Menu also shows the free room. `hello`, `badread`, `spin` and
 `overflow` are test Pods and are not installed by default.
 
@@ -64,7 +70,7 @@ frame in its own RAM and hands it to the kernel with one `kg_blit` call.
 
 ## Look
 
-Home shows eight icons a page; swipe sideways to change page (dots show which). Lettering is Inter
+At start-up the EmbrinOS logo is shown. Home shows eight icons a page; swipe sideways to change page (dots show which). Lettering is Inter
 (SIL OFL, `third_party/Inter`), close to the iPhone's own font; regenerate it with
 `python tools/make-fonts.py Inter.ttf`. Icons come from `tools/make-icons.py`. Pods use the flat
 palette in `user/sdk/gfx/pg.h`.
@@ -74,10 +80,10 @@ palette in `user/sdk/gfx/pg.h`.
 | Working | Not built yet |
 |---|---|
 | Kernel on FreeRTOS, MPU sandbox, watchdog | Running two Pods at once |
-| SDRAM, 800x480 display, touch | `embrin.cfg`, pin manager, Settings Pod |
-| Pods stored in and executed from QSPI flash | LittleFS file system, Pod data storage |
-| Home screen and Home button | Embrin Import, signing, permissions |
-| Native ARM Pods, KGate calls to log, sleep, draw, copy a frame and read touch | WebAssembly (WAMR) Pods |
+| SDRAM, 800x480 display, touch | Settings Pod |
+| Pods stored in and executed from QSPI flash; Pod files on LittleFS | Settings and Pods kept as files |
+| Home screen, Menu install and uninstall | Permissions |
+| `embrin.cfg`, header-pin drivers, signed Pods | WebAssembly (WAMR) Pods |
 | | KyBoot, updates, ESP32-S3 port |
 
 ## Layout

@@ -40,34 +40,29 @@ _Static_assert(sizeof(kpod_header_t) == 80, "kpod header layout changed");
  * it can be moved to where there is room: magic, count, CRC-32 of the offsets, offsets. */
 #define KPOD_RELOC_MAGIC 0x4F4C4552U /* "RELO" */
 
-/* The power-of-two memory protection region that covers an image; at least one block. */
-static inline uint32_t kpod_region(uint32_t image_size, uint32_t block)
+/* The flash kept for that many bytes: whole blocks. */
+static inline uint32_t kpod_span(uint32_t size, uint32_t block)
 {
-    uint32_t region = block;
-    while (region < image_size && region < 0x80000000U) {
-        region *= 2U;
+    return (size + block - 1U) / block * block;
+}
+
+/* Bytes of an image as it is kept in flash: with its address table, if that follows it.
+ * "room" is what may be read from the image's start; it holds at least image_size bytes. */
+static inline uint32_t kpod_stored_size(const uint8_t *image, uint32_t room)
+{
+    const uint32_t size = ((const kpod_header_t *)(const void *)image)->image_size;
+    uint32_t head[3];
+
+    if (room - size < sizeof head || size > room) {
+        return size;
     }
-    return region;
-}
-
-/* The flash kept for an image: whole blocks, and whole eighths of its region, which is what
- * the memory protection can fence exactly. */
-static inline uint32_t kpod_span(uint32_t image_size, uint32_t block)
-{
-    const uint32_t eighth = kpod_region(image_size, block) / 8U;
-    const uint32_t step = eighth > block ? eighth : block;
-    return (image_size + step - 1U) / step * step;
-}
-
-/* True if an image may start "offset" bytes into the Pod area: on a whole eighth (or block),
- * and not across a multiple of its region, so that one region can fence it. */
-static inline int kpod_placed_ok(uint32_t offset, uint32_t image_size, uint32_t block)
-{
-    const uint32_t region = kpod_region(image_size, block);
-    const uint32_t eighth = region / 8U;
-    const uint32_t step = eighth > block ? eighth : block;
-
-    return offset % step == 0U && offset % region + kpod_span(image_size, block) <= region;
+    for (uint32_t i = 0; i < sizeof head; i++) {
+        ((uint8_t *)head)[i] = image[size + i];
+    }
+    if (head[0] != KPOD_RELOC_MAGIC || head[1] > (room - size - (uint32_t)sizeof head) / 4U) {
+        return size;
+    }
+    return size + (uint32_t)sizeof head + head[1] * 4U;
 }
 
 #endif

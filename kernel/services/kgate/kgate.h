@@ -13,6 +13,9 @@ typedef struct {
     const uint8_t *frame; /* where the Pod draws */
     uint32_t frame_size;
     const uint32_t *touch; /* state returned by KG_CALL_TOUCH */
+    uint8_t *big;          /* the large memory, once the Pod has asked for it */
+    uint32_t big_size;
+    uint32_t *big_open;    /* bytes of it the Pod may use; 0 until asked for */
 } kgate_pod_t;
 
 typedef enum {

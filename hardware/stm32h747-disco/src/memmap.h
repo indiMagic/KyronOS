@@ -15,16 +15,39 @@
 #define POD_FRAME_ADDR 0xD0400000U
 #define POD_FRAME_SIZE 0x00100000U
 
-#define QSPI_ADDR 0x90000000U       /* 128 MB of external flash, memory mapped */
-#define POD_STORE_ADDR 0x97000000U  /* Pod code and icons, executed in place */
+/* Extra memory a running Pod may ask for. It overlaps the staging area, which only the Menu
+ * uses, and no Pod runs then. */
+#define POD_BIG_ADDR 0xD1000000U
+#define POD_BIG_SIZE 0x01000000U
+
+/* The 128 MB of external flash, memory mapped: Pods, then general storage, then settings.
+ * The Pod store starts at the start of the flash, so that one protection region can fence a
+ * large Pod. */
+#define QSPI_ADDR 0x90000000U
+#define QSPI_SIZE 0x08000000U
+#define POD_STORE_ADDR QSPI_ADDR   /* Pod code and icons, executed in place */
 #define POD_PLACE_SIZE 0x00020000U /* a block: the flash erase size; a Pod takes one or more */
-#define POD_PLACE_COUNT 124U       /* 15.5 MB */
-/* The two copies of embrin.cfg, a block each, after the Pods. The last 256 KB of the flash
- * is not ours. */
-#define CONFIG_ADDR (POD_STORE_ADDR + POD_PLACE_COUNT * POD_PLACE_SIZE)
+#define POD_PLACE_COUNT 808U       /* 101 MB */
+/* General storage (LittleFS), 26 MB: files of Pods and of the system, images, music and logs. */
+#define FS_ADDR (POD_STORE_ADDR + POD_PLACE_COUNT * POD_PLACE_SIZE)
+#define FS_BLOCK_SIZE 0x2000U /* the smallest erase of the two chips together */
+#define FS_BLOCKS 3328U
+/* Settings: the last 1 MB. It holds the two copies of embrin.cfg, a block each. */
+#define CONFIG_ADDR (FS_ADDR + FS_BLOCKS * FS_BLOCK_SIZE)
+#define CONFIG_SIZE 0x00100000U
+_Static_assert(CONFIG_ADDR + CONFIG_SIZE == QSPI_ADDR + QSPI_SIZE, "the flash layout does not add up");
+
+/* Blocks the JPEG decoder gives, before they are turned into pixels. */
+#define JPEG_MCU_ADDR (SDRAM_ADDR + 0x00500000U)
+#define JPEG_MCU_SIZE 0x00200000U
+
+/* Sound buffers: D2 SRAM, only while sound plays. */
+#define AUDIO_RAM_ADDR 0x30000000U
+#define AUDIO_RAM_SIZE 0x00030000U
+
 /* Where a .kpod file is loaded and checked before it is written to flash. */
 #define STAGING_ADDR 0xD0800000U
-#define STAGING_SIZE 0x01000000U
+#define STAGING_SIZE 0x01800000U /* to the end of SDRAM */
 
 /* Sensor buffers: the upper half of D3 SRAM, which BDMA can reach. */
 #define SENSOR_RAM_ADDR 0x38008000U

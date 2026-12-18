@@ -79,4 +79,39 @@ int32_t port_io(uint32_t op, uint32_t channel, uint32_t arg, const uint8_t *tx, 
 /* Stops whatever port_io started. */
 void port_io_stop(void);
 
+/* The file area: returns how many blocks of *block_size bytes it has, 0 if none. */
+uint32_t port_fs_blocks(uint32_t *block_size);
+/* Reads from a block of the file area. */
+bool port_fs_read(uint32_t block, uint32_t offset, void *buffer, uint32_t size);
+/* Programs erased bytes of a block (even offset and size); data must be in RAM. */
+bool port_fs_program(uint32_t block, uint32_t offset, const void *data, uint32_t size);
+/* Erases one block of the file area. */
+bool port_fs_erase(uint32_t block);
+/* The large memory a Pod may ask for: where it is and how big; size 0 if there is none. */
+void port_pod_big(uint8_t **base, uint32_t *size);
+/* Lets the Pod task read and write it; port_pod_protect(NULL, ...) takes it away again. */
+void port_pod_big_open(void);
+/* Number of erase blocks of the whole external flash, for erasing all of it. */
+uint32_t port_flash_blocks(void);
+/* Erases block number index, whatever it holds, unless it is blank already. No Pod may be
+ * running. Only for the user's own "erase all" in the Menu. */
+bool port_flash_erase_block(uint32_t index);
+
+/* Reads count 512-byte sectors of an opened source in one go. */
+bool port_media_read_many(uint32_t media, uint32_t sector, uint8_t *buffer, uint32_t count);
+/* Starts 48 kHz 16-bit stereo output; false if there is no sound or it is switched off. */
+bool port_audio_start(void);
+/* Queues up to frames stereo frames; returns how many were taken. */
+uint32_t port_audio_write(const int16_t *samples, uint32_t frames);
+/* Frames of queued sound played since port_audio_start. */
+uint32_t port_audio_played(void);
+void port_audio_pause(bool paused);
+/* 0 to 100. */
+void port_audio_volume(uint32_t percent);
+void port_audio_stop(void);
+/* Decodes a JPEG into the drawing canvas at (x, y), no larger than max_w by max_h; returns
+ * (width << 16) | height, or -1. */
+int32_t port_picture_decode(const uint8_t *jpeg, uint32_t len, uint32_t x, uint32_t y,
+                            uint32_t max_w, uint32_t max_h);
+
 #endif

@@ -33,6 +33,11 @@ int home_page(void);
 void home_draw_pod_frame(const char *name);
 /* True if (x, y) is the Home button of that bar. */
 bool home_hit_button(int x, int y);
+/* Gives the running Pod the whole screen, or draws its bar again; either way clears. */
+void home_set_full(bool on, const char *name);
+bool home_full(void);
+/* Where the Home button is, whether or not it is drawn. */
+bool home_hit_corner(int x, int y);
 /* The part of the screen a Pod may draw on. */
 gfx_rect_t home_pod_area(void);
 

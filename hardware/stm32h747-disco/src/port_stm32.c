@@ -8,6 +8,7 @@
 #include "embrin/pod.h"
 #include "embrin/port.h"
 #include "memmap.h"
+#include "mpu_cover.h"
 #include "port_stm32.h"
 
 /* An otherwise unused interrupt, raised to hand a Pod event to the kernel. */
@@ -45,6 +46,12 @@ void port_pod_frame(uint8_t **base, uint32_t *size)
 {
     *base = (uint8_t *)POD_FRAME_ADDR;
     *size = POD_FRAME_SIZE;
+}
+
+void port_pod_big(uint8_t **base, uint32_t *size)
+{
+    *base = (uint8_t *)POD_BIG_ADDR;
+    *size = POD_BIG_SIZE;
 }
 
 void port_staging(uint8_t **base, uint32_t *size)
@@ -125,31 +132,39 @@ static uint8_t region_size(uint32_t bytes, uint32_t *actual)
     return code;
 }
 
-/* Regions 3, 4 and 6 give the unprivileged Pod task its own flash place, RAM and frame.
+/* Regions 8 to 15 fence the Pod's blocks of flash. */
+#define CODE_REGION MPU_REGION_NUMBER8
+#define CODE_REGIONS 8U
+
+/* Regions 8-15, 4 and 6 give the unprivileged Pod task its own flash, RAM and frame.
  * With no Pod, unprivileged code can access nothing. */
 uint32_t port_pod_protect(const void *code, uint32_t bytes, uint32_t wanted_ram)
 {
     HAL_MPU_Disable();
+    for (uint32_t i = 0; i < CODE_REGIONS; i++) {
+        HAL_MPU_DisableRegion(CODE_REGION + i);
+    }
     if (code == NULL) {
-        HAL_MPU_DisableRegion(MPU_REGION_NUMBER3);
         HAL_MPU_DisableRegion(MPU_REGION_NUMBER4);
         HAL_MPU_DisableRegion(MPU_REGION_NUMBER6);
+        HAL_MPU_DisableRegion(MPU_REGION_NUMBER7);
         code_addr = code_size = ram_size = 0;
     } else {
         code_addr = (uint32_t)code;
         code_size = bytes;
-        /* A power-of-two region, with the eighths that are not the Pod's own switched off. */
-        const uint32_t whole = kpod_region(bytes, POD_PLACE_SIZE);
-        const uint32_t used =
-            (kpod_span(bytes, POD_PLACE_SIZE) + whole / 8U - 1U) / (whole / 8U);
-        uint8_t encoded = MPU_REGION_SIZE_128KB;
-        for (uint32_t s = POD_PLACE_SIZE; s < whole; s *= 2U) {
-            encoded++;
+        /* Exactly its own blocks: nothing before or after them. */
+        mpu_piece_t pieces[CODE_REGIONS];
+        const uint32_t count = mpu_cover((code_addr - POD_STORE_ADDR) / POD_PLACE_SIZE,
+                                         kpod_span(bytes, POD_PLACE_SIZE) / POD_PLACE_SIZE,
+                                         POD_PLACE_SIZE, pieces, CODE_REGIONS);
+        for (uint32_t i = 0; i < count; i++) {
+            uint8_t encoded = MPU_REGION_SIZE_128KB;
+            for (uint32_t s = POD_PLACE_SIZE; s < pieces[i].size; s *= 2U) {
+                encoded++;
+            }
+            region(CODE_REGION + i, POD_STORE_ADDR + pieces[i].offset, encoded,
+                   MPU_REGION_PRIV_RO_URO, true, true, pieces[i].disabled);
         }
-        const uint32_t offset = code_addr - POD_STORE_ADDR;
-        const uint32_t first = offset % whole / (whole / 8U);
-        region(MPU_REGION_NUMBER3, code_addr - offset % whole, encoded, MPU_REGION_PRIV_RO_URO,
-               true, true, (uint8_t)~(((1U << used) - 1U) << first));
         /* Write-through cached, so the display hardware sees what was written. */
         region(MPU_REGION_NUMBER4, POD_RAM_ADDR, region_size(wanted_ram, &ram_size),
                MPU_REGION_FULL_ACCESS, false, true, 0U);
@@ -160,6 +175,14 @@ uint32_t port_pod_protect(const void *code, uint32_t bytes, uint32_t wanted_ram)
     SCB_CleanInvalidateDCache(); /* no line of one Pod is left for the next */
     SCB_InvalidateICache();
     return ram_size;
+}
+
+void port_pod_big_open(void)
+{
+    HAL_MPU_Disable();
+    region(MPU_REGION_NUMBER7, POD_BIG_ADDR, MPU_REGION_SIZE_16MB, MPU_REGION_FULL_ACCESS, false,
+           true, 0U);
+    HAL_MPU_Enable(MPU_PRIVILEGED_DEFAULT);
 }
 
 void port_flash_window(bool open)

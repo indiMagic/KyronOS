@@ -9,6 +9,7 @@
 const char *usb_open(void);
 /* Reads one 512-byte sector of the opened drive. */
 bool usb_read(uint32_t sector, uint8_t *buffer);
+bool usb_read_many(uint32_t sector, uint8_t *buffer, uint32_t count);
 /* Stops the port. */
 void usb_close(void);
 

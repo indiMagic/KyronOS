@@ -200,6 +200,11 @@ void gfx_text(gfx_rect_t clip, int x, int y, const char *text, int len, uint16_t
     mark(max_of(y, y0), min_of(y + 32, y1));
 }
 
+void gfx_touched(int y, int rows)
+{
+    mark(y, y + rows);
+}
+
 void gfx_flip(void)
 {
     if (dirty_end != 0) {

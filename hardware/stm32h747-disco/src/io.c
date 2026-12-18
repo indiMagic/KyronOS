@@ -18,7 +18,7 @@
 
 extern I2C_HandleTypeDef hbus_i2c4; /* the touch screen's bus, also on D14/D15 */
 
-enum { UART, I2C, SPI, CAN, PWM, ADC_IN, GPIO, MIC, CHIP, CONTROLS, SDCARD, USB, COUNT };
+enum { UART, I2C, SPI, CAN, PWM, ADC_IN, GPIO, MIC, CHIP, CONTROLS, SDCARD, USB, AUDIO, COUNT };
 
 static const port_driver_t drivers[COUNT] = {
     [UART] = {"uart8", "PJ8 PJ9", false},            /* D1 transmit, D0 receive */
@@ -33,6 +33,7 @@ static const port_driver_t drivers[COUNT] = {
     [CONTROLS] = {"controls", "PK2 PK3 PK4 PK5 PK6 PC13", true},
     [SDCARD] = {"sdcard", "PC8 PC9 PC10 PC11 PC12 PD2", true},
     [USB] = {"usb", "", true},
+    [AUDIO] = {"audio", "PE4 PE5 PE6 PG7", true},
 };
 
 static uint32_t enabled, speed[COUNT], loops;
@@ -72,6 +73,11 @@ bool port_sensor_enabled(uint32_t id)
 bool port_media_enabled(uint32_t media)
 {
     return (enabled & (1U << (media == 0 ? SDCARD : USB))) != 0;
+}
+
+bool port_audio_enabled(void)
+{
+    return (enabled & (1U << AUDIO)) != 0;
 }
 
 static void pins(GPIO_TypeDef *port, uint32_t mask, uint32_t mode, uint32_t alternate)

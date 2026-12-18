@@ -23,7 +23,7 @@
 
 static uint8_t disk[SECTORS * FAT_SECTOR];
 static uint8_t store[PLACES][PLACE];
-static uint8_t stage[PLACE * 2];
+static uint8_t stage[PLACE * 8];
 static uint16_t memory[800 * 480];
 static int written = -1, erased = -1;
 
@@ -53,13 +53,24 @@ void port_pod_memory(uint8_t **base, uint32_t *size) { *base = (uint8_t *)0x2404
 void port_pod_frame(uint8_t **base, uint32_t *size) { *base = stage; *size = sizeof stage; }
 void port_staging(uint8_t **base, uint32_t *size) { *base = stage; *size = sizeof stage; }
 uint16_t port_pod_arch(void) { return KPOD_ARCH_ARMV7EM; }
-bool port_pod_store_erase(uint32_t i) { erased = (int)i; memset(store[i], 0xFF, PLACE); return true; }
+bool port_pod_store_erase(uint32_t i)
+{
+    kpod_header_t h;
+    memcpy(&h, store[i], sizeof h);
+    const uint32_t size = h.magic == KPOD_MAGIC ? kpod_stored_size(store[i], (PLACES - i) * PLACE) : 1U;
+    erased = (int)i;
+    memset(store[i], 0xFF, kpod_span(size, PLACE));
+    return true;
+}
 bool port_pod_store_write(uint32_t i, const uint8_t *image, uint32_t size)
 {
     written = (int)i;
     memcpy(store[i], image, size);
     return true;
 }
+static uint32_t blocks_erased;
+uint32_t port_flash_blocks(void) { return 20; }
+bool port_flash_erase_block(uint32_t i) { assert(i == blocks_erased); blocks_erased++; return true; }
 uint32_t port_media_count(void) { return 2; }
 const char *port_media_name(uint32_t m) { return m == 0 ? "SD card" : "USB drive"; }
 void port_media_close(uint32_t m) { (void)m; }
@@ -129,6 +140,53 @@ static void make_pod(uint8_t *out, uint32_t place, const char *name)
     memcpy(out, &h, sizeof h);
     h.crc32 = crc(out, h.image_size);
     memcpy(out, &h, sizeof h);
+}
+
+/* The address table of a test Pod: only its entry point has to follow it. */
+static void add_table(uint8_t *image, uint32_t size)
+{
+    const uint32_t offsets[1] = {offsetof(kpod_header_t, entry)};
+    const uint32_t head[3] = {KPOD_RELOC_MAGIC, 1, crc((const uint8_t *)offsets, sizeof offsets)};
+    memcpy(image + size, head, sizeof head);
+    memcpy(image + size + sizeof head, offsets, sizeof offsets);
+}
+
+#define BIG 40000U /* two blocks */
+
+/* Whether a Pod of this name is whole and in its right place; its block, or -1. */
+static int find(const char *name)
+{
+    for (uint32_t i = 0; i < PLACES; i++) {
+        kpod_header_t h;
+        memcpy(&h, store[i], sizeof h);
+        if (h.magic == KPOD_MAGIC && strcmp(h.name, name) == 0) {
+            assert(h.flash_addr == (uint32_t)(uintptr_t)store[i]);
+            assert(h.entry == ((h.flash_addr + 100) | 1U));
+            return (int)i;
+        }
+    }
+    return -1;
+}
+
+/* Installs Last.kpod, the file at the end of the dragged list. */
+static void install_last(void)
+{
+    manage_open();
+    assert(manage_tap(400, 70));  /* Install */
+    assert(manage_tap(400, 70));  /* SD card */
+    assert(manage_tap(400, 70));  /* apps */
+    for (int i = 0; i < 40; i++) {
+        manage_touch(false, 400, 60);
+    }
+    manage_touch(true, 400, 400);
+    manage_touch(true, 400, 60);
+    for (int i = 0; i < 100; i++) {
+        manage_touch(false, 400, 60);
+        manage_draw();
+    }
+    manage_touch(true, 400, 440);
+    manage_touch(false, 400, 440);
+    assert(manage_tap(550, 430)); /* Install, or nothing on a message */
 }
 
 int main(void)
@@ -260,6 +318,56 @@ int main(void)
     manage_touch(false, 400, 440);
     assert(manage_tap(550, 430)); /* Install */
     assert(written >= 0 && strcmp((const char *)store[written] + offsetof(kpod_header_t, name), "Last") == 0);
+    /* Two free blocks that are apart: an app is moved so that a two-block one fits. */
+    static uint8_t file[BIG + 16];
+    make_pod(file, 0, "Big");
+    kpod_header_t h;
+    memcpy(&h, file, sizeof h);
+    h.image_size = BIG;
+    h.crc32 = 0;
+    memcpy(file, &h, sizeof h);
+    h.crc32 = crc(file, BIG);
+    memcpy(file, &h, sizeof h);
+    add_table(file, BIG);
+    memcpy(cluster_at(3), file, sizeof file);
+    put32(cluster_at(2) + 480 + 28, sizeof file);
+    for (uint32_t c = 3; c < 3 + (sizeof file + FAT_SECTOR - 1) / FAT_SECTOR; c++) {
+        chain(c, c + 1);
+    }
+    chain(3 + (sizeof file + FAT_SECTOR - 1) / FAT_SECTOR - 1, 0xFFFF);
+
+    memset(store, 0xFF, sizeof store);
+    make_pod(store[1], 1, "One"); /* without a table it stays where it is */
+    make_pod(store[3], 3, "Three");
+    written = -1;
+    install_last();
+    assert(written == -1 && find("Big") == -1 && find("One") == 1 && find("Three") == 3);
+
+    memset(store, 0xFF, sizeof store);
+    make_pod(store[1], 1, "One");
+    add_table(store[1], IMAGE);
+    make_pod(store[3], 3, "Three");
+    add_table(store[3], IMAGE);
+    install_last();
+    const int big_at = find("Big"), one = find("One"), three = find("Three");
+    assert(big_at >= 0 && one >= 0 && three >= 0);
+    assert(one != big_at && one != big_at + 1 && three != big_at && three != big_at + 1);
+    assert((one != 1) + (three != 3) == 1); /* only one of them had to move */
+
+    /* Erase all asks twice, and tapping the same spot again does not confirm. */
+    manage_open();
+    assert(manage_tap(400, 190)); /* Erase all */
+    assert(manage_tap(550, 430)); /* Continue */
+    assert(manage_tap(550, 430)); /* the same spot is now Cancel */
+    assert(blocks_erased == 0);
+    assert(manage_tap(400, 190));
+    assert(manage_tap(250, 430)); /* Cancel */
+    assert(blocks_erased == 0);
+    assert(manage_tap(400, 190));
+    assert(manage_tap(550, 430)); /* Continue */
+    assert(manage_tap(250, 430)); /* Erase all */
+    assert(blocks_erased == 20);
+    manage_tap(400, 430);
     puts("manage: all tests passed");
     return 0;
 }

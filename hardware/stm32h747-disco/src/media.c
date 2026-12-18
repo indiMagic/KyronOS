@@ -33,6 +33,10 @@ const char *port_media_open(uint32_t media)
     }
     int32_t result = BSP_SD_Init(0);
     started = result == BSP_ERROR_NONE;
+    if (started) {
+        /* The card's clock waits when the processor is late, instead of losing bytes. */
+        SDMMC1->CLKCR |= SDMMC_CLKCR_HWFC_EN;
+    }
     if (BSP_SD_IsDetected(0) != (int32_t)SD_PRESENT) {
         return "No SD card in the slot";
     }
@@ -67,4 +71,22 @@ void port_media_close(uint32_t media)
     if (media != MEDIA_SD) {
         usb_close();
     }
+}
+
+bool port_media_read_many(uint32_t media, uint32_t sector, uint8_t *buffer, uint32_t count)
+{
+    if (media != MEDIA_SD) {
+        return usb_read_many(sector, buffer, count);
+    }
+    /* The driver moves single bytes, so the buffer may be anywhere. */
+    if (BSP_SD_ReadBlocks(0, (uint32_t *)(void *)buffer, sector, count) != BSP_ERROR_NONE) {
+        return false;
+    }
+    const uint32_t start = HAL_GetTick();
+    while (BSP_SD_GetCardState(0) != SD_TRANSFER_OK) {
+        if (HAL_GetTick() - start > TIMEOUT_MS) {
+            return false;
+        }
+    }
+    return true;
 }

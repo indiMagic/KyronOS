@@ -204,3 +204,64 @@ bool fat_load(fat_t *fat, const fat_entry_t *file, uint8_t *buffer, uint32_t roo
     }
     return true;
 }
+
+void fat_file_open(fat_file_t *file, const fat_entry_t *entry)
+{
+    *file = (fat_file_t){entry->cluster, entry->is_dir ? 0U : entry->size, 0, entry->cluster, 0};
+}
+
+int32_t fat_file_read(fat_t *fat, fat_file_t *file, void *buffer, uint32_t len)
+{
+    const uint32_t cluster_bytes = fat->cluster_sectors * FAT_SECTOR;
+    uint8_t *to = buffer;
+    uint32_t done = 0;
+
+    if (file->position > file->size) {
+        file->position = file->size;
+    }
+    if (len > file->size - file->position) {
+        len = file->size - file->position;
+    }
+    if (len > 0x7FFFFFFFU) {
+        len = 0x7FFFFFFFU;
+    }
+    while (done < len) {
+        const uint32_t wanted = file->position / cluster_bytes;
+        if (wanted < file->index) { /* the chain only runs forwards */
+            file->cluster = file->first;
+            file->index = 0;
+        }
+        while (file->index < wanted && valid(fat, file->cluster)) {
+            file->cluster = next(fat, file->cluster);
+            file->index++;
+        }
+        if (!valid(fat, file->cluster)) {
+            return -1;
+        }
+        const uint32_t within = file->position % cluster_bytes;
+        const uint32_t at = first_sector(fat, file->cluster) + within / FAT_SECTOR;
+        const uint32_t offset = file->position % FAT_SECTOR;
+        uint32_t n = FAT_SECTOR - offset;
+        if (offset == 0 && len - done >= FAT_SECTOR && fat->read_many != NULL) {
+            /* Whole sectors, as far as this cluster goes, straight into the buffer. */
+            uint32_t count = fat->cluster_sectors - within / FAT_SECTOR;
+            if (count > (len - done) / FAT_SECTOR) {
+                count = (len - done) / FAT_SECTOR;
+            }
+            if (!fat->read_many(fat->ctx, at, to + done, count)) {
+                return -1;
+            }
+            n = count * FAT_SECTOR;
+        } else {
+            const uint8_t *s = sector(fat, at);
+            if (s == NULL) {
+                return -1;
+            }
+            n = n < len - done ? n : len - done;
+            memcpy(to + done, s + offset, n);
+        }
+        done += n;
+        file->position += n;
+    }
+    return (int32_t)done;
+}

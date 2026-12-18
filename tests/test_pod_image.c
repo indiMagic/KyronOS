@@ -69,19 +69,10 @@ int main(void)
     REJECTS(image.h.entry = FLASH + 72);
     REJECTS(memset(image.h.name, 'x', sizeof image.h.name));
 
-    /* Sizes: whole blocks, whole eighths of the protection region. */
-    const uint32_t k = 1024U, block = 128U * 1024U;
-    assert(kpod_span(1, block) == block && kpod_region(1, block) == block);
-    assert(kpod_span(129 * k, block) == 256 * k);
-    assert(kpod_span(300 * k, block) == 384 * k && kpod_region(300 * k, block) == 512 * k);
-    assert(kpod_span(5000 * k, block) == 5120 * k && kpod_region(5000 * k, block) == 8192 * k);
-    assert(kpod_span(14000 * k, block) == 14336 * k);
-    /* A 9 MB image starts on a 2 MB step inside one 16 MB region. */
-    assert(kpod_placed_ok(0, 9000 * k, block) && kpod_placed_ok(2048 * k, 9000 * k, block));
-    assert(!kpod_placed_ok(128 * k, 9000 * k, block));
-    assert(!kpod_placed_ok(8192 * k, 9000 * k, block));
-    assert(kpod_placed_ok(128 * k, 100 * k, block) && !kpod_placed_ok(128 * k, 200 * k, block));
-    assert(kpod_placed_ok(128 * k, 300 * k, block) && !kpod_placed_ok(256 * k, 300 * k, block));
+    /* Flash is kept in whole blocks. */
+    const uint32_t block = 128U * 1024U;
+    assert(kpod_span(1, block) == block && kpod_span(block, block) == block);
+    assert(kpod_span(block + 1U, block) == 2U * block);
 
     /* Moving an image: the listed words and the header follow it, and the checksum holds. */
     static uint8_t file[SIZE + 16];

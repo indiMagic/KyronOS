@@ -19,5 +19,6 @@ void port_flash_window(bool open);
 /* Whether embrin.cfg leaves a sensor or an install source switched on. */
 bool port_sensor_enabled(uint32_t id);
 bool port_media_enabled(uint32_t media);
+bool port_audio_enabled(void);
 
 #endif

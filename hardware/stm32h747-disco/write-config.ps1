@@ -10,7 +10,7 @@ if (-not $bin) { throw 'STM32CubeProgrammer not found' }
 $cli = $bin.FullName
 $loader = Join-Path $bin.DirectoryName 'ExternalLoader\MT25TL01G_STM32H747I-DISCO.stldr'
 $connect = @('-c', 'port=SWD', 'mode=UR', 'reset=HWrst', '-el', $loader)
-$addresses = @(0x97F80000L, 0x97FA0000L)  # blocks 124 and 125 of the Pod area
+$addresses = @(0x97F00000L, 0x97F20000L)  # the settings area, the last 1 MB
 $temp = Join-Path $env:TEMP 'embrin-config.bin'
 
 $sequence = @(0, 0)

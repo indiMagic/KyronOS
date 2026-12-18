@@ -21,6 +21,8 @@ void gfx_image_rounded(int x, int y, int w, int h, int radius, const uint16_t *p
 /* Copies a rectangle of pixels to (x, y), clipped to clip and the screen. */
 void gfx_blit(gfx_rect_t clip, int x, int y, int w, int h, int stride, const uint16_t *pixels);
 int gfx_text_width(const char *text, int len, int large);
+/* Tells that rows were drawn by other means, so that they are shown. */
+void gfx_touched(int y, int rows);
 /* Shows what has been drawn since the last call, if anything. */
 void gfx_present(void);
 /* Like gfx_present for a moving picture: the next frame must repaint all this one drew. */

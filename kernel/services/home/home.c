@@ -7,9 +7,9 @@
 #define ICON_RADIUS 23
 #define BUTTON_W 120
 
-#define GRID_TOP 58
-#define ROW_HEIGHT 168
-#define MESSAGE_Y 398
+#define GRID_TOP 92 /* two rows sit midway between the title and the page dots */
+#define ROW_HEIGHT 176
+#define MESSAGE_Y 406
 #define DOTS_Y 446
 
 #define SLOP 14        /* a touch that moves less than this is a tap */
@@ -218,9 +218,33 @@ home_frame_t home_draw(void)
     return HOME_DRAWN;
 }
 
+static bool pod_full; /* the Pod has the whole screen */
+
+void home_set_full(bool on, const char *name)
+{
+    if (on) {
+        pod_full = true;
+        gfx_fill(gfx_screen(), gfx_screen(), 0);
+    } else {
+        home_draw_pod_frame(name);
+    }
+}
+
+bool home_full(void)
+{
+    return pod_full;
+}
+
+bool home_hit_corner(int x, int y)
+{
+    return x >= screen_width() - BUTTON_W && y < HOME_BAR_HEIGHT;
+}
+
 void home_draw_pod_frame(const char *name)
 {
     gfx_rect_t screen = gfx_screen();
+
+    pod_full = false;
 
     gfx_fill(screen, home_pod_area(), 0);
     gfx_fill(screen, (gfx_rect_t){0, 0, screen.w, HOME_BAR_HEIGHT}, BAR);
@@ -230,13 +254,15 @@ void home_draw_pod_frame(const char *name)
 
 bool home_hit_button(int x, int y)
 {
-    return x >= screen_width() - BUTTON_W && y < HOME_BAR_HEIGHT;
+    return !pod_full && home_hit_corner(x, y);
 }
 
 gfx_rect_t home_pod_area(void)
 {
     gfx_rect_t r = gfx_screen();
-    r.y = HOME_BAR_HEIGHT;
-    r.h -= HOME_BAR_HEIGHT;
+    if (!pod_full) {
+        r.y = HOME_BAR_HEIGHT;
+        r.h -= HOME_BAR_HEIGHT;
+    }
     return r;
 }

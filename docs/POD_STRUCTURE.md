@@ -1,4 +1,8 @@
+<img src="brand/logo-horizontal.png" alt="EmbrinOS" width="280">
+
 # EmbrinOS Pod structure standard
+
+Indeep Sidhu · Codewave Labs, Canada · indeep@indeepsidhu.com
 
 Version 1. Every native Pod follows this layout. One Pod runs at a time.
 
@@ -13,7 +17,7 @@ in flash is not checked again when it starts.
 
 | Area | Where (STM32H747I-DISCO) | Size | Pod may | Lifetime |
 |---|---|---|---|---|
-| Image: header, icon, code, constants | External QSPI flash, `0x97000000` to `0x97FC0000` | 126 blocks of 128 KB; one Pod up to 14 MB | read, execute | Until reinstalled |
+| Image: header, icon, code, constants | External QSPI flash, `0x90000000` to `0x96500000` | 808 blocks of 128 KB; one Pod up to 96 MB | read, execute | Until reinstalled |
 | RAM: stack, data, bss, heap | Internal AXI SRAM, `0x24040000` | up to 256 KB | read, write | One run |
 | Drawing frame | External SDRAM, `0xD0400000` | 1 MB | read, write | One run |
 
@@ -30,21 +34,28 @@ offset 80     +--------------------------+
               | .text    code            |
               | .rodata  constants       |
               | start values of .data    |
-              +--------------------------+  at most 14 MB in total
+              +--------------------------+  at most 96 MB in total
 ```
 
 ### Where an image goes
 
-A Pod takes whole 128 KB blocks, as many as it needs. Its memory protection region is its size
-rounded up to a power of two (at least one block). The blocks kept for it are rounded up to
-eighths of the region; it starts on such an eighth (or block) and does not cross a multiple of
-the region. The other eighths are switched off, so a Pod cannot reach its neighbours (`kpod_region`, `kpod_span` in `pod.h`).
+A Pod takes whole 128 KB blocks, as many as its image and address table need, in one unbroken
+run that may start at any block. It is fenced with several MPU regions (8 to 15), each with the
+eighths outside the run switched off, so that exactly those blocks are open and a Pod cannot
+reach its neighbours (`hardware/stm32h747-disco/src/mpu_cover.h`).
+
+### Making room
+
+Installed apps are not moved when one is removed. When an install finds no gap large enough,
+but the free blocks together are enough, the Menu moves as few apps as it can. Each is copied
+to free blocks and checked before the old copy is erased, so it is always whole somewhere; if
+power fails between the two, it is listed twice and one can be removed.
 
 ### Moving a Pod (relocation)
 
 A `.kpod` file is the image followed by a table of the words in it that hold addresses inside
 the image: `"RELO"`, count, CRC-32 of the list, then one offset per word. The installer adds the
-distance moved to each, sets `flash_addr` and the checksum again, and writes only the image.
+distance moved to each, sets `flash_addr` and the checksum again, and writes the image and, after it, the table, so that the Pod can be moved again.
 Pods must be compiled with `-mword-relocations`. `PLACE` is only the block a Pod is linked for.
 
 ### Header (little-endian)
