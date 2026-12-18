@@ -9,6 +9,12 @@
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
     },
     {
+      "name": "xip",
+      "inherits": "debug",
+      "binaryDir": "${sourceDir}/build/xip",
+      "cacheVariables": { "EMBRIN_XIP": "ON" }
+    },
+    {
       "name": "release",
       "inherits": "debug",
       "binaryDir": "${sourceDir}/build/release",
@@ -17,6 +23,7 @@
   ],
   "buildPresets": [
     { "name": "debug", "configurePreset": "debug" },
+    { "name": "xip", "configurePreset": "xip" },
     { "name": "release", "configurePreset": "release" }
   ]
 }

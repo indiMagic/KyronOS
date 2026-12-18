@@ -1,5 +1,6 @@
-/* Azure IoT: sends the board's readings to an Azure IoT Hub over MQTT with TLS, signing in with
- * the board's own certificate, and shows what the cloud sends back. */
+/* Azure IoT: a thermostat-style dashboard for the chip's temperature that also sends the readings
+ * to an Azure IoT Hub over MQTT with TLS, signing in with the board's own certificate. Messages
+ * sent from the cloud appear on the dashboard. Tap the big tile to switch between C and F. */
 #include <stdio.h>
 #include <string.h>
 
@@ -14,70 +15,82 @@
 #define SEND_EVERY_MS 10000U
 #define RETRY_MS 10000U
 
-enum { R_NETWORK, R_CLOCK, R_TLS, R_MQTT, R_SENT, R_CLOUD, R_COUNT };
-static const char *const names[R_COUNT] = {"Network", "Clock", "TLS", "MQTT", "Sent", "Cloud"};
-static char value[R_COUNT][72];
+/* ---- Connection: network, clock, TLS, MQTT ---- */
 
-static bool network_ready;
-static bool clock_set;
+enum { CLOUD_WAITING, CLOUD_CONNECTING, CLOUD_ONLINE, CLOUD_RETRY };
+static int cloud = CLOUD_WAITING;
+static char cloud_note[72] = "waiting for the network";
+static kg_net_t net;
+static bool network_ready, clock_set;
 static bool tls_started, mqtt_started;
 static uint32_t retry_at, last_send, sent_count;
-static char last_json[100];
+
+static void log_change(const char *what, const char *text)
+{
+    static char last[3][72];
+    static const char *seen[3];
+    int slot = 0;
+
+    for (; slot < 3; slot++) {
+        if (seen[slot] == what || seen[slot] == NULL) {
+            break;
+        }
+    }
+    if (slot == 3 || strcmp(last[slot], text) == 0) {
+        return;
+    }
+    seen[slot] = what;
+    snprintf(last[slot], sizeof last[slot], "%s", text);
+    char line[110];
+    const int n = snprintf(line, sizeof line, "Azure: %s: %s", what, text);
+    (void)kg_log(line, (uint32_t)(n > 100 ? 100 : n));
+}
+
+static void note(int state, const char *text)
+{
+    cloud = state;
+    snprintf(cloud_note, sizeof cloud_note, "%s", text);
+    log_change("Cloud", text);
+}
 
 static void network(void)
 {
-    kg_net_t n;
-    const int32_t r = kg_net_status(&n);
+    const int32_t r = kg_net_status(&net);
 
-    network_ready = false;
-    if (r == KG_ERR_OFF) {
-        strcpy(value[R_NETWORK], "off: set ethernet = on in embrin.cfg");
-    } else if (r < 0) {
-        strcpy(value[R_NETWORK], "did not start");
-    } else if (n.state == KG_NET_READY) {
-        network_ready = true;
-        snprintf(value[R_NETWORK], sizeof value[0], "%u.%u.%u.%u", (unsigned)(n.ip & 255U),
-                 (unsigned)((n.ip >> 8) & 255U), (unsigned)((n.ip >> 16) & 255U), (unsigned)(n.ip >> 24));
-    } else {
-        strcpy(value[R_NETWORK], n.state == KG_NET_LINK ? "waiting for an address" : "no cable");
+    network_ready = r == 0 && net.state == KG_NET_READY;
+    if (r != 0) {
+        net.state = KG_NET_NO_LINK;
+    }
+    if (!network_ready) {
+        note(CLOUD_WAITING, r == KG_ERR_OFF ? "Ethernet is off in embrin.cfg"
+                            : net.state == KG_NET_LINK ? "waiting for an address" : "no cable");
     }
 }
 
-static void clock_check(void)
+static void telemetry(const kg_chip_t *chip)
 {
-    const uint32_t t = (uint32_t)kg_sock(KG_SOCK_TIME, 0, 0, 0, 0);
+    char json[100];
+    const long t = chip->temperature_mc;
+    const long a = t < 0 ? -t : t;
 
-    clock_set = t != 0;
-    if (!clock_set) {
-        strcpy(value[R_CLOCK], "not set yet");
-    } else {
-        const uint32_t day = t % 86400U;
-        snprintf(value[R_CLOCK], sizeof value[0], "%02u:%02u:%02u UTC", (unsigned)(day / 3600U),
-                 (unsigned)(day / 60U % 60U), (unsigned)(day % 60U));
-    }
-}
-
-static void telemetry(void)
-{
-    kg_chip_t chip = {0, 0, 0};
-    const int32_t t = (int32_t)kg_time_ms() / 1000;
-
-    (void)kg_sensor(KG_SENSOR_CHIP, &chip);
-    snprintf(last_json, sizeof last_json, "{\"temperature_c\":%ld.%02ld,\"supply_mv\":%lu,\"uptime_s\":%ld}",
-             (long)(chip.temperature_mc / 1000), (long)((chip.temperature_mc < 0 ? -chip.temperature_mc : chip.temperature_mc) % 1000 / 10),
-             (unsigned long)chip.supply_mv, (long)t);
-    if (mqtt_send(last_json)) {
+    snprintf(json, sizeof json, "{\"temperature_c\":%ld.%02ld,\"supply_mv\":%lu,\"uptime_s\":%lu}", t / 1000, a % 1000 / 10,
+             (unsigned long)chip->supply_mv, (unsigned long)(kg_time_ms() / 1000U));
+    if (mqtt_send(json)) {
         sent_count++;
     }
     last_send = kg_time_ms();
 }
 
-static void connection(void)
+static void connection(const kg_chip_t *chip)
 {
     const uint32_t now = kg_time_ms();
 
-    if (!network_ready || !clock_set) {
-        strcpy(value[R_TLS], "waiting for network and clock");
+    clock_set = kg_sock(KG_SOCK_TIME, 0, 0, 0, 0) != 0;
+    if (!network_ready) {
+        return;
+    }
+    if (!clock_set) {
+        note(CLOUD_WAITING, "setting the clock");
         return;
     }
     if (!tls_started) {
@@ -88,37 +101,34 @@ static void connection(void)
         tls_started = true;
         mqtt_started = false;
     }
-    const int s = tls_step();
-    switch (s) {
+    switch (tls_step()) {
     case TLS_CONNECTING:
-        strcpy(value[R_TLS], "connecting to the hub");
+        note(CLOUD_CONNECTING, "connecting to the hub");
         break;
     case TLS_HANDSHAKE:
-        strcpy(value[R_TLS], "handshake");
+        note(CLOUD_CONNECTING, "securing the connection");
         break;
     case TLS_READY:
-        strcpy(value[R_TLS], "secure, certificate checked");
         if (!mqtt_started) {
             mqtt_started = true;
-            strcpy(value[R_MQTT], "signing in");
+            note(CLOUD_CONNECTING, "signing in");
             if (!mqtt_begin(HUB, DEVICE)) {
                 tls_started = false;
             }
         } else if (!mqtt_poll() || !mqtt_tick()) {
-            snprintf(value[R_MQTT], sizeof value[0], "connection lost, retrying");
+            note(CLOUD_RETRY, "connection lost, retrying");
             tls_close();
             tls_started = false;
             retry_at = now + RETRY_MS;
         } else if (mqtt_connected()) {
-            strcpy(value[R_MQTT], "signed in as " DEVICE);
+            note(CLOUD_ONLINE, "signed in with the device certificate");
             if (now - last_send >= SEND_EVERY_MS) {
-                telemetry();
+                telemetry(chip);
             }
         }
         break;
     case TLS_FAILED:
-        snprintf(value[R_TLS], sizeof value[0], "%.70s", tls_error());
-        strcpy(value[R_MQTT], "-");
+        note(CLOUD_RETRY, tls_error());
         tls_close();
         tls_started = false;
         retry_at = now + RETRY_MS;
@@ -128,40 +138,237 @@ static void connection(void)
     }
 }
 
+/* ---- Drawing ---- */
+
+#define TILE_X 16
+#define TILE_Y 16
+#define TILE_S 400
+#define CX (TILE_X + TILE_S / 2.0f)
+#define CY (TILE_Y + TILE_S / 2.0f)
+#define HALF 166.0f /* the dial: a rounded square, this far from the centre to its edge */
+#define RAD 60.0f
+#define GAP 56.0f /* half the opening at the bottom */
+#define PI_2 1.5707963f
+#define T_MIN 20.0f /* the dial runs from 20 C to 60 C */
+#define T_MAX 60.0f
+
+static uint16_t mix(uint16_t a, uint16_t b, int part) /* part 0..256 of b */
+{
+    const int ar = (a >> 11) << 3, ag = ((a >> 5) & 63) << 2, ab = (a & 31) << 3;
+    const int br = (b >> 11) << 3, bg = ((b >> 5) & 63) << 2, bb = (b & 31) << 3;
+
+    return PG_RGB(ar + (br - ar) * part / 256, ag + (bg - ag) * part / 256, ab + (bb - ab) * part / 256);
+}
+
+static float sine(float x) /* x in 0..pi/2 */
+{
+    const float x2 = x * x;
+
+    return x * (1.0f - x2 / 6.0f * (1.0f - x2 / 20.0f * (1.0f - x2 / 42.0f * (1.0f - x2 / 72.0f))));
+}
+
+/* A point on the dial, "s" pixels along it from the left of the opening, clockwise. */
+static void dial_point(float s, float *x, float *y)
+{
+    static const float inner = HALF - RAD;
+    static const float first = HALF - RAD - GAP;
+    static const float side = 2.0f * (HALF - RAD);
+    static const float arc = PI_2 * RAD;
+    /* Pieces: straight (start, direction), then quarter arcs (centre, from-direction, to-direction). */
+    if (s < first) {
+        *x = CX - GAP - s, *y = CY + HALF;
+        return;
+    }
+    s -= first;
+    for (int corner = 0; corner < 4; corner++) {
+        static const float cx[4] = {-1, -1, 1, 1}, cy[4] = {1, -1, -1, 1};
+        static const float d0x[4] = {0, -1, 0, 1}, d0y[4] = {1, 0, -1, 0};
+        static const float d1x[4] = {-1, 0, 1, 0}, d1y[4] = {0, -1, 0, 1};
+        if (s < arc) {
+            const float u = s / RAD, c = sine(PI_2 - u), n = sine(u);
+            *x = CX + cx[corner] * inner + RAD * (c * d0x[corner] + n * d1x[corner]);
+            *y = CY + cy[corner] * inner + RAD * (c * d0y[corner] + n * d1y[corner]);
+            return;
+        }
+        s -= arc;
+        if (corner < 3) { /* the straight side after the arc: left, top, right */
+            if (s < side) {
+                static const float sx[3] = {-HALF, 0, HALF}, sy[3] = {0, -HALF, 0};
+                if (corner == 0) {
+                    *x = CX - HALF, *y = CY + inner - s;
+                } else if (corner == 1) {
+                    *x = CX - inner + s, *y = CY - HALF;
+                } else {
+                    *x = CX + HALF, *y = CY - inner + s;
+                }
+                (void)sx, (void)sy;
+                return;
+            }
+            s -= side;
+        }
+    }
+    *x = CX + inner - s, *y = CY + HALF; /* bottom right, towards the opening */
+}
+
+static float dial_length(void)
+{
+    return 2.0f * (HALF - RAD - GAP) + 4.0f * PI_2 * RAD + 3.0f * 2.0f * (HALF - RAD);
+}
+
+static void draw_dial(float fraction, uint16_t track, uint16_t bright)
+{
+    const float total = dial_length();
+    const float lit = fraction * total;
+    float px = 0, py = 0, x, y;
+
+    dial_point(0, &px, &py);
+    for (float s = 7.0f; s < total + 7.0f; s += 7.0f) {
+        const float at = s < total ? s : total;
+        dial_point(at, &x, &y);
+        pg_line(px, py, x, y, 12.0f, at <= lit ? bright : track);
+        px = x, py = y;
+    }
+    if (fraction > 0.0f) { /* the marker */
+        dial_point(lit < total ? lit : total, &x, &y);
+        pg_glow(x, y, 26.0f, bright, 160);
+        pg_circle(x, y, 13.0f, PG_WHITE, 255);
+    }
+}
+
+static void card(int x, int y, int w, int h, const char *label)
+{
+    pg_round(x, y, w, h, 28, PG_RGB(34, 34, 36), PG_RGB(22, 22, 24), 255);
+    pg_text(x + 18, y + 18, 14, PG_GREY, label);
+}
+
+static void value_text(int x, int y, int size, uint16_t color, const char *number, int unit_size, const char *unit)
+{
+    pg_text(x, y, size, color, number);
+    pg_text(x + pg_text_width(size, number) + 6, y + size - unit_size, unit_size, PG_GREY, unit);
+}
+
+static void draw(const kg_chip_t *chip, float celsius, bool fahrenheit, uint32_t last_message_at)
+{
+    char text[64];
+    const int warm = (int)((celsius - 32.0f) * 256.0f / 18.0f); /* blue at 32 C and below, orange from 50 C */
+    const int heat = warm < 0 ? 0 : warm > 256 ? 256 : warm;
+    const uint16_t accent = mix(PG_BLUE, PG_ORANGE, heat);
+    const uint16_t top = mix(PG_RGB(18, 52, 104), PG_RGB(120, 56, 12), heat);
+    const uint16_t bottom = mix(PG_RGB(8, 22, 52), PG_RGB(60, 24, 6), heat);
+
+    pg_background(PG_BLACK, PG_BLACK);
+
+    /* The big tile. */
+    pg_round(TILE_X, TILE_Y, TILE_S, TILE_S, 64, top, bottom, 255);
+    float fraction = (celsius - T_MIN) / (T_MAX - T_MIN);
+    fraction = fraction < 0.0f ? 0.0f : fraction > 1.0f ? 1.0f : fraction;
+    draw_dial(fraction, mix(bottom, PG_WHITE, 46), mix(accent, PG_WHITE, 120));
+
+    pg_text_centred((int)CX, 92, 14, mix(top, PG_WHITE, 170), "CHIP TEMPERATURE");
+    const float shown = fahrenheit ? celsius * 9.0f / 5.0f + 32.0f : celsius;
+    const int tenths = (int)(shown * 10.0f + (shown < 0 ? -0.5f : 0.5f));
+    snprintf(text, sizeof text, "%d.%d", tenths / 10, (tenths < 0 ? -tenths : tenths) % 10);
+    const int width = pg_text_width(84, text);
+    const int left = (int)CX - (width + 36) / 2;
+    pg_text(left, 124, 84, PG_WHITE, text);
+    const int ux = left + width + 8; /* the degree sign, then the unit */
+    pg_circle((float)ux + 7, 140, 7, PG_WHITE, 255);
+    pg_circle((float)ux + 7, 140, 3.5f, mix(top, bottom, 128), 255);
+    pg_text(ux, 156, 28, PG_WHITE, fahrenheit ? "F" : "C");
+    pg_text_centred((int)CX, 232, 22, mix(accent, PG_WHITE, 150), celsius < 40.0f ? "Cool" : celsius < 50.0f ? "Warm" : "Hot");
+
+    if (cloud == CLOUD_ONLINE) {
+        const uint32_t ago = (kg_time_ms() - last_send) / 1000U;
+        snprintf(text, sizeof text, "Sent %lu - %lus ago", (unsigned long)sent_count, (unsigned long)ago);
+    } else {
+        snprintf(text, sizeof text, "Not sent yet");
+    }
+    pg_text_centred((int)CX, 284, 16, mix(top, PG_WHITE, 200), sent_count > 0 || cloud == CLOUD_ONLINE ? text : "Not connected");
+    uint32_t count;
+    const char *message = mqtt_last_message(&count);
+    if (count > 0 && kg_time_ms() - last_message_at < 20000U) { /* a message from the cloud */
+        const int w = pg_text_width(17, message) + 40;
+        const int mw = w > 300 ? 300 : w;
+        pg_round((int)CX - mw / 2, 318, mw, 32, 16, PG_WHITE, PG_WHITE, 235);
+        pg_text_centred((int)CX, 325, 16, PG_RGB(20, 40, 80), message);
+    }
+
+    /* The four cards. */
+    const int x1 = 432, x2 = 618, y1 = 16, y2 = 226, w = 166, h = 190;
+
+    card(x1, y1, w, h, "SUPPLY");
+    snprintf(text, sizeof text, "%lu.%02lu", (unsigned long)(chip->supply_mv / 1000U), (unsigned long)(chip->supply_mv % 1000U / 10U));
+    value_text(x1 + 18, y1 + 60, 36, PG_WHITE, text, 15, "V");
+    pg_round(x1 + 18, y1 + h - 44, w - 36, 10, 5, PG_RAISED, PG_RAISED, 255);
+    int bar = (int)(((int)chip->supply_mv - 3000) * (w - 36) / 600);
+    bar = bar < 10 ? 10 : bar > w - 36 ? w - 36 : bar;
+    pg_round(x1 + 18, y1 + h - 44, bar, 10, 5, PG_GREEN, PG_GREEN, 255);
+    pg_text(x1 + 18, y1 + h - 26, 13, PG_GREY, "3.0 V       3.6 V");
+
+    card(x2, y1, w, h, "UPTIME");
+    const uint32_t up = kg_time_ms() / 1000U;
+    if (up >= 3600U) {
+        snprintf(text, sizeof text, "%lu:%02lu", (unsigned long)(up / 3600U), (unsigned long)(up / 60U % 60U));
+        value_text(x2 + 18, y1 + 60, 36, PG_WHITE, text, 15, "h");
+    } else {
+        snprintf(text, sizeof text, "%lu:%02lu", (unsigned long)(up / 60U), (unsigned long)(up % 60U));
+        value_text(x2 + 18, y1 + 60, 36, PG_WHITE, text, 15, "min");
+    }
+    pg_text(x2 + 18, y1 + h - 30, 15, PG_GREY, clock_set ? "clock synced" : "clock not set");
+
+    card(x1, y2, w, h, "CLOUD");
+    const uint16_t dot = cloud == CLOUD_ONLINE ? PG_GREEN : cloud == CLOUD_RETRY ? PG_RED : PG_ORANGE;
+    pg_glow(x1 + 28, y2 + 78, 18, dot, 120);
+    pg_circle(x1 + 28, y2 + 78, 7, dot, 255);
+    pg_text(x1 + 46, y2 + 66, 24, PG_WHITE, cloud == CLOUD_ONLINE ? "Online" : cloud == CLOUD_RETRY ? "Retry" : "Wait");
+    pg_text(x1 + 18, y2 + 112, 14, PG_GREY, "Azure IoT Hub");
+    snprintf(text, sizeof text, "%lu messages", (unsigned long)sent_count);
+    pg_text(x1 + 18, y2 + 134, 15, PG_WHITE, text);
+    snprintf(text, sizeof text, "every %lu s", (unsigned long)(SEND_EVERY_MS / 1000U));
+    pg_text(x1 + 18, y2 + 156, 14, PG_GREY, text);
+
+    card(x2, y2, w, h, "ETHERNET");
+    if (network_ready) {
+        snprintf(text, sizeof text, "%lu", (unsigned long)net.speed_mbit);
+        value_text(x2 + 18, y2 + 60, 36, PG_WHITE, text, 14, "Mbit/s");
+        snprintf(text, sizeof text, "%u.%u.%u.%u", (unsigned)(net.ip & 255U), (unsigned)((net.ip >> 8) & 255U),
+                 (unsigned)((net.ip >> 16) & 255U), (unsigned)(net.ip >> 24));
+        pg_text(x2 + 18, y2 + 130, 14, PG_WHITE, text);
+        pg_text(x2 + 18, y2 + 154, 14, PG_GREY, "from DHCP");
+    } else {
+        pg_text(x2 + 18, y2 + 64, 22, PG_ORANGE, net.state == KG_NET_LINK ? "No address" : "No cable");
+    }
+    pg_show();
+}
+
 int pod_main(void)
 {
-    char last[R_COUNT][72] = {{0}};
+    kg_chip_t chip = {35000, 3300, 0};
+    float celsius = 0.0f;
+    bool fahrenheit = false, first = true;
+    uint32_t sensed = 0, message_at = 0, seen_messages = 0;
 
-    strcpy(value[R_MQTT], "-");
     for (;;) {
+        const uint32_t now = kg_time_ms();
+        if (first || now - sensed >= 500U) {
+            sensed = now;
+            (void)kg_sensor(KG_SENSOR_CHIP, &chip);
+            const float reading = (float)chip.temperature_mc / 1000.0f;
+            celsius = first ? reading : celsius + (reading - celsius) * 0.25f; /* smoothed, so the dial glides */
+            first = false;
+        }
         network();
-        clock_check();
-        connection();
-        if (sent_count > 0) {
-            snprintf(value[R_SENT], sizeof value[0], "%lu: %s", (unsigned long)sent_count, last_json);
-        } else {
-            strcpy(value[R_SENT], "nothing yet");
-        }
+        connection(&chip);
         uint32_t count;
-        const char *m = mqtt_last_message(&count);
-        snprintf(value[R_CLOUD], sizeof value[0], "%s", count > 0 ? m : "nothing yet");
-
-        pg_background(PG_BLACK, PG_BLACK);
-        pg_text(28, 10, 26, PG_WHITE, "Azure IoT Hub");
-        pg_text(28, 42, 16, PG_GREY, HUB);
-        for (int i = 0; i < R_COUNT; i++) {
-            const int y = 66 + i * 58;
-            pg_round(12, y, PG_W - 24, 52, 10, PG_CARD, PG_CARD, 255);
-            pg_text(28, y + 14, 20, PG_GREY, names[i]);
-            pg_text(170, y + 14, 18, PG_WHITE, value[i]);
-            if (i != R_CLOCK && strcmp(last[i], value[i]) != 0) { /* log changes for the serial log */
-                char line[110];
-                const int n = snprintf(line, sizeof line, "Azure: %s: %s", names[i], value[i]);
-                (void)kg_log(line, (uint32_t)(n > 100 ? 100 : n));
-                strcpy(last[i], value[i]);
-            }
+        (void)mqtt_last_message(&count);
+        if (count != seen_messages) {
+            seen_messages = count;
+            message_at = now;
         }
-        pg_show();
-        (void)pg_frame(100);
+        draw(&chip, celsius, fahrenheit, message_at);
+        const pg_touch_t touch = pg_frame(150);
+        if (touch.pressed && touch.x >= TILE_X && touch.x < TILE_X + TILE_S && touch.y >= TILE_Y && touch.y < TILE_Y + TILE_S) {
+            fahrenheit = !fahrenheit;
+        }
     }
 }

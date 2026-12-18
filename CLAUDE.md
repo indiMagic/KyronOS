@@ -82,6 +82,7 @@ Fill these in as the build is created and keep them up to date:
 
 - STM32 build (in `hardware/stm32h747-disco`): `cmake --preset debug`, then `cmake --build --preset debug`
 - STM32 load and run from RAM: `hardware/stm32h747-disco/run-ram.ps1`; serial log: `monitor.ps1`. Do not write flash or option bytes without asking: the board has existing firmware in both banks.
+- STM32 run in place from internal flash (current way to start at power-up): `hardware/stm32h747-disco/flash-xip.ps1 [-Build]` builds the `xip` preset (linker `stm32h747_cm7_flash.ld`, code at `0x08000000`, 1.75 MB), writes it only if that area is blank or holds an earlier XIP image, and sets BOOT_CM7_ADD0 to `0x08000000`. The factory firmware was erased on request (backup `KyronOS-board-backup/flash-2MB.bin`). The older copy-to-RAM image at `0x081C0000` stays as a fallback: `flash.ps1` boots it again.
 - STM32 start at power-up: `hardware/stm32h747-disco/flash.ps1` writes EmbrinOS to `0x081C0000` and sets BOOT_CM7_ADD0 there and BCM4=0 (`-Undo` restores `0x08000000` and BCM4=1).
 - ESP32-S3 build, flash and monitor: _TBD (`idf.py` in `hardware/esp32s3-lcd43`)_
 - Host tests: `python -m unittest discover tests`, and compile and run `tests/test_pod_image.c`, `tests/test_graphics.c`, `tests/test_sign.c` and `tests/test_files.c` (commands at the top of each file)

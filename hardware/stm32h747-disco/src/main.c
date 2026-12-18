@@ -5,6 +5,9 @@
 
 extern uint32_t g_pfnVectors[]; /* vector table in the startup file */
 
+/* Lets flash-xip.ps1 recognise its own image in flash before it overwrites it. */
+const char embrin_marker[] __attribute__((used, section(".marker"))) = "EMBRINXIP";
+
 int main(void)
 {
     SCB->VTOR = (uint32_t)g_pfnVectors;

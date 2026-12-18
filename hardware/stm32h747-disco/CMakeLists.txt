@@ -4,7 +4,13 @@ project(embrinos C ASM)
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 
-set(LINKER_SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/linker/stm32h747_cm7_ram.ld)
+# EMBRIN_XIP: run in place from internal flash (flash-xip.ps1) instead of from RAM (run-ram.ps1).
+option(EMBRIN_XIP "Link the kernel to run from internal flash" OFF)
+if(EMBRIN_XIP)
+    set(LINKER_SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/linker/stm32h747_cm7_flash.ld)
+else()
+    set(LINKER_SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/linker/stm32h747_cm7_ram.ld)
+endif()
 
 add_executable(embrinos
     src/main.c

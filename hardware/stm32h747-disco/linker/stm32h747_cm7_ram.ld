@@ -13,7 +13,7 @@ _Min_Stack_Size = 8K;
 
 SECTIONS
 {
-    .isr_vector : { . = ALIGN(1024); KEEP(*(.isr_vector)) . = ALIGN(4); } >AXI_SRAM
+    .isr_vector : { . = ALIGN(1024); KEEP(*(.isr_vector)) . = ALIGN(4); KEEP(*(.marker)) . = ALIGN(4); } >AXI_SRAM
 
     .text :
     {
