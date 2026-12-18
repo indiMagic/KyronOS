@@ -231,6 +231,28 @@ footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wr
   </div>
 </section>
 
+<section id="cloud">
+  <div class="wrap">
+    <div class="split">
+      <div>
+        <div class="head" style="margin-bottom:28px">
+          <h2>Connected to the cloud, with its own certificate.</h2>
+          <p>The Azure app sends the chip's readings to an Azure IoT Hub over Ethernet and shows what the cloud sends back.</p>
+        </div>
+        <div class="points">
+          <div><h3>Secure by default</h3><p>TLS 1.2 with the hub's certificate checked, and the board signs in with its own X.509 certificate. There is no shared key to leak.</p></div>
+          <div><h3>Sockets for every app</h3><p>The kernel offers TCP, name lookup, an internet clock and random numbers. An app brings its own encryption, so the system stays small.</p></div>
+          <div><h3>A dashboard you can read</h3><p>A thermostat-style tile with a dial for the temperature (tap to switch &deg;C and &deg;F), and cards for supply, uptime, cloud and network.</p></div>
+        </div>
+      </div>
+      <div>
+        <div class="device light"><img src="img/azure.png" alt="The Azure app: a rounded square tile with a dial showing the chip temperature in Fahrenheit, a message from the cloud, and cards for supply, uptime, cloud and Ethernet"></div>
+        <p class="cap">The Azure app, with a message that was just sent from the cloud.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
 <section>
   <div class="wrap">
     <div class="head">
@@ -300,8 +322,9 @@ footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wr
       <tr><th>Sound</th><td>48 kHz, 16-bit stereo on the headphone jack</td></tr>
       <tr><th>Video</th><td>Motion JPEG up to 30 pictures a second, files up to 2 GB</td></tr>
       <tr><th>Install from</th><td>FAT32 SD card, or a FAT32 USB drive on the OTG connector</td></tr>
-      <tr><th>Boot</th><td>Starts from internal flash with the EmbrinOS logo, then Home. The board's earlier firmware is kept and can be restored.</td></tr>
-      <tr><th>SDK</th><td>C11, Arm GNU Toolchain, CMake and Ninja; version 0.8 (KGate 0.8)</td></tr>
+      <tr><th>Boot</th><td>Runs in place from internal flash, with the EmbrinOS logo, then Home. The board's factory firmware was removed and a backup can restore it.</td></tr>
+      <tr><th>Network</th><td>Ethernet 100 Mbit/s with DHCP, DNS, TCP and an internet clock; encryption inside the app (mbedTLS)</td></tr>
+      <tr><th>SDK</th><td>C11, Arm GNU Toolchain, CMake and Ninja; version 0.10 (KGate 0.10)</td></tr>
     </table>
     </div>
   </div>
@@ -317,6 +340,7 @@ footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wr
           <li>Kernel, memory protection, watchdog</li>
           <li>Display, touch, Home, Menu install and uninstall</li>
           <li>Signed apps, files, sound, movies</li>
+          <li>Ethernet with TCP, and the Azure IoT app over TLS</li>
           <li>Sensors and header pins (serial and CAN tested by loopback only)</li>
           <li>A written specification, Guide and SDK</li>
         </ul>
@@ -327,7 +351,7 @@ footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wr
           <li>ESP32-S3 version</li>
           <li>WebAssembly apps</li>
           <li>App permissions and a Settings app</li>
-          <li>Ethernet, USB device mode and sound input from the jack</li>
+          <li>Wi-Fi (this board has none), USB device mode and sound input from the jack</li>
         </ul>
       </div>
     </div>
