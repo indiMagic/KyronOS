@@ -86,7 +86,33 @@ static bool subscribe(void)
     body[n++] = 1; /* packet number */
     n += put_text(body + n, topic);
     body[n++] = 0; /* QoS 0 */
+    if (!send_packet(0x82, body, n)) {
+        return false;
+    }
+    /* Answers to the twin updates (not used, but the hub then knows we listen). */
+    n = 0;
+    body[n++] = 0;
+    body[n++] = 2;
+    n += put_text(body + n, "$iothub/twin/res/#");
+    body[n++] = 0;
     return send_packet(0x82, body, n);
+}
+
+bool mqtt_report(const char *json)
+{
+    static unsigned request;
+    uint8_t body[300];
+    char topic[64];
+    size_t n = 0;
+    const size_t len = strlen(json);
+
+    if (!connected || len > 200U) {
+        return false;
+    }
+    snprintf(topic, sizeof topic, "$iothub/twin/PATCH/properties/reported/?$rid=%u", ++request);
+    n += put_text(body + n, topic);
+    memcpy(body + n, json, len);
+    return send_packet(0x30, body, n + len);
 }
 
 bool mqtt_send(const char *json)
@@ -128,6 +154,9 @@ static bool handle(uint8_t first, const uint8_t *body, size_t n)
         size_t at = 2 + topic + (((first >> 1) & 3U) != 0 ? 2U : 0U);
         if (at > n) {
             return true;
+        }
+        if (topic >= 8 && memcmp(body + 2, "$iothub/", 8) == 0) {
+            return true; /* an answer to a twin update, not a message for the user */
         }
         size_t len = n - at;
         if (len >= sizeof message) {
