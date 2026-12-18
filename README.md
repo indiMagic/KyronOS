@@ -26,10 +26,14 @@ Without touching the screen, send `tap X Y` over the serial port.
 
 ## Start at power-up
 
-`hardware/stm32h747-disco/flash.ps1` (after building) writes EmbrinOS into the last 256 KB of internal
-flash, `0x081C0000`, and points the Cortex-M7 boot address there. The firmware that was on the board
-is not overwritten but no longer starts: the Cortex-M4 is also left halted (option BCM4 = 0).
-`flash.ps1 -Undo` restores both settings. Loading into RAM keeps working either way.
+`hardware/stm32h747-disco/flash-xip.ps1 -Build` builds the `xip` preset and writes EmbrinOS into the
+first 1.75 MB of internal flash, `0x08000000`, where it runs in place (about 246 KB used), and points
+the Cortex-M7 boot address there. It writes only if that area is blank or holds an earlier image of
+its own. The board's factory firmware was erased on request; the whole 2 MB, the option bytes and
+the QSPI flash are backed up in `KyronOS-board-backup/` beside the repository. The Cortex-M4 stays
+halted (option BCM4 = 0). The older image that copies itself to RAM (`flash.ps1`, at `0x081C0000`)
+stays as a fallback; do not use `flash.ps1 -Undo`, it points the boot address at blank flash. Loading
+into RAM (`run-ram.ps1`, the `debug` preset) keeps working and writes nothing.
 
 ## Pods
 
@@ -125,7 +129,7 @@ or pins. All header pins are 3.3 V.
 Also switchable: `mic`, `chip`, `controls`, `sdcard`, `usb`. Apps reach the buses with `kg_serial_*`,
 `kg_i2c`, `kg_spi`, `kg_can_*`, `kg_pwm`, `kg_adc_mv` and `kg_gpio_*` (KGate 0.5); the Ports app
 tries each one. Serial and CAN have been tested by loopback only; I2C, SPI, PWM and digital pins have
-not been tested against external parts. Ethernet (`ethernet = on`, DHCP, ping and UDP in lwIP; excludes `mic`, both use PC1; on this board the PHY is only readable after solder-bridge changes, see the SDK) gets an address on a real network, and apps get TCP sockets, name lookup, an internet clock and random numbers (KGate 0.10). The Azure app uses them with mbedTLS (kept inside the app) to send readings to an Azure IoT Hub and show messages back; setup is in `tools/azure-certs.py` and `tools/azure-watch.py`. Not yet built: UDP and listening sockets, USB device, USB serial
+not been tested against external parts. Ethernet (`ethernet = on`, DHCP, DNS, TCP and an SNTP clock in lwIP; excludes `mic`, both use PC1; on this board the PHY is only readable after solder-bridge changes, see the SDK) gets an address on a real network, and apps get TCP sockets, name lookup, an internet clock and random numbers (KGate 0.10). The Azure app uses them with mbedTLS (kept inside the app) to send readings to an Azure IoT Hub and show messages back; setup is in `tools/azure-certs.py` and `tools/azure-watch.py`. Not yet built: UDP and listening sockets, USB device, USB serial
 adapters, the [pins] section, and the other options of SRS Appendix A.
 
 ## Signed apps

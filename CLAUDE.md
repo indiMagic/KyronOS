@@ -99,4 +99,4 @@ LittleFS 2.9.3 (`third_party/littlefs`), QSPI layout: Pods 101 MB from `0x900000
 
 ## Current milestone
 
-STM32 only for now (no ESP32-S3 work). Kernel, SDRAM, display, touch, Home work from RAM. Pods execute from QSPI flash; a full QSPI backup is beside the repo. embrin.cfg is read from two raw flash copies (not yet a file in LittleFS), with pin ownership and header-pin drivers. Pods can keep files (LittleFS, KGate 0.6); embrin.cfg and Pods are not yet files in it. Update this line as milestones complete (SRS section 9.4).
+STM32 only for now (no ESP32-S3 work). Kernel, SDRAM, display, touch, Home run in place from internal flash (flash-xip.ps1) or from RAM (run-ram.ps1); Ethernet with TCP sockets (KGate 0.10) and the Azure IoT app (TLS in the app) work. Pods execute from QSPI flash; a full QSPI backup is beside the repo. embrin.cfg is read from two raw flash copies (not yet a file in LittleFS), with pin ownership and header-pin drivers. Pods can keep files (LittleFS, KGate 0.6); embrin.cfg and Pods are not yet files in it. Update this line as milestones complete (SRS section 9.4).
