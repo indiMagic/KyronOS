@@ -45,6 +45,13 @@ _Static_assert(CONFIG_ADDR + CONFIG_SIZE == QSPI_ADDR + QSPI_SIZE, "the flash la
 #define AUDIO_RAM_ADDR 0x30000000U
 #define AUDIO_RAM_SIZE 0x00030000U
 
+/* Ethernet: D2 SRAM above the sound buffers, only while the driver runs. The DMA descriptors, the
+ * packet buffers, the network task's stack and lwIP's heap share one non-cacheable 64 KB region. */
+#define ETH_RAM_ADDR 0x30030000U
+#define ETH_RAM_SIZE 0x00010000U
+#define ETH_HEAP_SIZE (24U * 1024U)
+#define ETH_HEAP_ADDR (ETH_RAM_ADDR + ETH_RAM_SIZE - ETH_HEAP_SIZE)
+
 /* Where a .kpod file is loaded and checked before it is written to flash. */
 #define STAGING_ADDR 0xD0800000U
 #define STAGING_SIZE 0x01800000U /* to the end of SDRAM */

@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 #define KG_API_MAJOR 0
-#define KG_API_MINOR 8
+#define KG_API_MINOR 10
 
 /* Native ARM ABI: "svc #KG_SVC", call number in r12, arguments in r0-r3, result in r0. */
 #define KG_SVC 0x4B
@@ -29,6 +29,9 @@
 #define KG_CALL_AUDIO 15      /* since 0.7 */
 #define KG_CALL_PICTURE 16    /* since 0.7 */
 #define KG_CALL_SCREEN_FULL 17 /* since 0.8 */
+#define KG_CALL_NET 18         /* since 0.9 */
+#define KG_CALL_SOCK 19        /* since 0.10 */
+#define KG_CALL_RANDOM 20      /* since 0.10 */
 
 /* Operations of KG_CALL_MEDIA: movie files (.emv and .avi) on a memory card or USB drive, in its top
  * folder and its "movies" folder. Append only. */
@@ -271,5 +274,48 @@ int32_t kg_picture(const void *jpeg, uint32_t len, int x, int y);
  * and touches then count from the screen's corner. The screen is cleared either way. While on,
  * holding the top right corner for two seconds closes the Pod. */
 int32_t kg_screen_full(int on);
+
+/* Since 0.9: Ethernet. Needs "ethernet = on" in embrin.cfg. The driver starts at the first call,
+ * gets an address by DHCP, and stops when the Pod ends. */
+#define KG_NET_NO_LINK 0U /* no cable */
+#define KG_NET_LINK 1U    /* cable in, no address yet */
+#define KG_NET_READY 2U   /* address received */
+typedef struct {
+    uint32_t state;      /* KG_NET_ */
+    uint32_t speed_mbit; /* 10 or 100; 0 without a link */
+    uint32_t full;       /* 1: full duplex */
+    uint8_t mac[6];
+    uint16_t flags;      /* KG_NET_UNMANAGED */
+    uint32_t ip, mask, gateway; /* IPv4: the first number is the lowest byte; 0 until ready */
+} kg_net_t;
+#define KG_NET_UNMANAGED 1U /* the PHY could not be read: link and speed are assumed (100 Mbit/s full) */
+/* Fills "out"; returns 0, KG_ERR_OFF if embrin.cfg switches it off, or -1 if it cannot start. */
+int32_t kg_net_status(kg_net_t *out);
+
+/* Since 0.10: TCP sockets, name lookup and the clock. The network must have an address (see
+ * kg_net_status). Every call returns at once, so a Pod waits and tries again. At most 3 sockets are
+ * open at once. TLS is not in the kernel: a Pod brings its own. */
+#define KG_SOCK_OPEN 0 /* "buf": host name or dotted address, "len" its length, "arg" the port; returns a handle */
+#define KG_SOCK_STATE 1
+#define KG_SOCK_SEND 2
+#define KG_SOCK_RECV 3
+#define KG_SOCK_CLOSE 4
+#define KG_SOCK_TIME 5 /* seconds since 1970, or 0 while the clock is not set */
+#define KG_SOCK_CONNECTING 0
+#define KG_SOCK_CONNECTED 1
+#define KG_SOCK_CLOSED 2 /* the other side closed; read what is left */
+#define KG_SOCK_FAILED 3
+typedef struct {
+    uint32_t op;     /* KG_SOCK_ */
+    int32_t handle;
+    uint32_t buf;    /* address in the Pod's RAM or big memory */
+    uint32_t len;
+    uint32_t arg;
+} kg_sock_t;
+/* Returns the result of the operation (see the list above), or -1 on an error. */
+int32_t kg_sock(uint32_t op, int32_t handle, void *buf, uint32_t len, uint32_t arg);
+/* Since 0.10: fills "buf" (up to 256 bytes) with random bytes from the hardware generator, which
+ * is good enough for keys; returns 0, or -1 on an error. */
+int32_t kg_random(void *buf, uint32_t len);
 
 #endif

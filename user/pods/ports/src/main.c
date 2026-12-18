@@ -6,10 +6,10 @@
 #include "embrin/kgate.h"
 #include "pg.h"
 
-#define ROWS 7
+#define ROWS 8
 
 static char value[ROWS][72];
-static const char *const names[ROWS] = {"Serial", "CAN", "SPI", "I2C", "Analog A0", "Digital", "PWM D3"};
+static const char *const names[ROWS] = {"Serial", "CAN", "SPI", "I2C", "Analog A0", "Digital", "PWM D3", "Ethernet"};
 
 static void serial(void)
 {
@@ -96,6 +96,29 @@ static void pins(void)
     strcpy(value[6], kg_pwm(0, 1000, 500) == 0 ? "1 kHz, half on" : "off");
 }
 
+static void ethernet(void)
+{
+    kg_net_t n;
+    const int32_t r = kg_net_status(&n);
+
+    if (r == KG_ERR_OFF) {
+        strcpy(value[7], "off");
+    } else if (r < 0) {
+        strcpy(value[7], "did not start");
+    } else if (n.state == KG_NET_NO_LINK) {
+        strcpy(value[7], "no cable");
+    } else if (n.state == KG_NET_LINK && (n.flags & KG_NET_UNMANAGED)) {
+        strcpy(value[7], "waiting for an address (link not readable)");
+    } else if (n.state == KG_NET_LINK) {
+        snprintf(value[7], sizeof value[7], "%u Mbit/s, waiting for an address", (unsigned)n.speed_mbit);
+    } else {
+        snprintf(value[7], sizeof value[7], "%u.%u.%u.%u  %u Mbit/s %s", (unsigned)(n.ip & 255U),
+                 (unsigned)((n.ip >> 8) & 255U), (unsigned)((n.ip >> 16) & 255U),
+                 (unsigned)(n.ip >> 24), (unsigned)n.speed_mbit,
+                 (n.flags & KG_NET_UNMANAGED) ? "assumed" : n.full ? "full" : "half");
+    }
+}
+
 int pod_main(void)
 {
     for (uint32_t count = 0;; count++) {
@@ -106,13 +129,14 @@ int pod_main(void)
             i2c();
         }
         pins();
+        ethernet();
 
         pg_background(PG_BLACK, PG_BLACK);
         for (int i = 0; i < ROWS; i++) {
-            const int y = 8 + i * 60;
-            pg_round(12, y, PG_W - 24, 54, 10, PG_CARD, PG_CARD, 255);
-            pg_text(28, y + 15, 22, PG_GREY, names[i]);
-            pg_text(200, y + 15, 22, strncmp(value[i], "off", 3) == 0 ? PG_GREY : PG_WHITE, value[i]);
+            const int y = 6 + i * 53;
+            pg_round(12, y, PG_W - 24, 48, 10, PG_CARD, PG_CARD, 255);
+            pg_text(28, y + 12, 22, PG_GREY, names[i]);
+            pg_text(200, y + 12, 22, strncmp(value[i], "off", 3) == 0 ? PG_GREY : PG_WHITE, value[i]);
         }
         pg_show();
         if (count == 2) {

@@ -126,6 +126,10 @@ svg .b { font-weight: 700; }
     <tr><td>Settings</td><td><code>embrin.cfg</code> switches drivers on and off; header-pin ports (KGate 0.5)</td></tr>
     <tr><td>Start-up</td><td>The EmbrinOS logo is shown first</td></tr>
     <tr><td>Power-up</td><td>Written to internal flash at <code>0x081C0000</code></td></tr>
+    <tr><td>Files</td><td>LittleFS storage, tested against power cuts on the PC; an app keeps its own files (KGate 0.6)</td></tr>
+    <tr><td>Movies and sound</td><td>Motion JPEG <code>.avi</code> and <code>.emv</code> films from SD or USB at 30 pictures a second, with sound on the headphone jack; skip, jump and full screen (KGate 0.7 and 0.8)</td></tr>
+    <tr><td>Room for apps</td><td>No alignment rules: the Menu fits a new app in anywhere and moves others only if it has to</td></tr>
+    <tr><td>Erase all</td><td>The Menu can erase all apps and storage, to start again</td></tr>
   </table>
   <h2>Sandbox checks that were tried</h2>
   <p>Test Pods that read system memory, loop for ever or overflow their stack were each stopped, with the reason shown on Home. After every kind of exit the Pod's RAM read back as zeros.</p>
@@ -149,7 +153,12 @@ svg .b { font-weight: 700; }
     <li><b>Serial log (optional):</b> USB cable, 115200 baud, <code>monitor.ps1</code>.</li>
     <li><b>Touch from the PC (optional):</b> send <code>tap X Y</code>, <code>down X Y</code> or <code>up</code>.</li>
   </ol>
-  <h2>The apps</h2>
+  <div class="foot"><span>EmbrinOS Guide</span><span>4</span></div>
+</section>
+
+<section class="page">
+  <div class="kicker">3 &middot; Using it, continued</div>
+  <h1>The apps</h1>
   <table>
     <tr><th>App</th><th>Place</th><th>How to use it</th></tr>
     <tr><td>Calculator</td><td>0</td><td>Four functions, percent, sign change, backspace</td></tr>
@@ -165,8 +174,13 @@ svg .b { font-weight: 700; }
     <tr><td>Control Pad</td><td>10</td><td>Joystick and button, reaction test</td></tr>
     <tr><td>Photos</td><td>11</td><td>Shows a picture stored with the app</td></tr>
     <tr><td>Dice</td><td>12</td><td>Tap to roll two dice. Not preinstalled: add it from the Menu</td></tr>
+    <tr><td>Ports</td><td>13</td><td>Shows eight port types (serial, CAN, SPI, I2C, analog, digital, PWM, Ethernet), tried once a second; a driver left off shows as off</td></tr>
+    <tr><td>Saver</td><td>14</td><td>Counts taps and keeps them in a file</td></tr>
+    <tr><td>Skyglide</td><td>16</td><td>Hold to climb through four painted worlds</td></tr>
+    <tr><td>Movies</td><td>112</td><td>Plays films from an SD card or USB drive: tap the left or right side to go back or on 10 seconds, the middle to pause</td></tr>
+    <tr><td>Azure</td><td>130</td><td>Sends the chip readings to an Azure IoT Hub over Ethernet (secure connection, the board's own certificate) and shows messages sent back from the cloud</td></tr>
   </table>
-  <div class="foot"><span>EmbrinOS Guide</span><span>4</span></div>
+  <div class="foot"><span>EmbrinOS Guide</span><span>5</span></div>
 </section>
 
 <section class="page">
@@ -189,7 +203,7 @@ svg .b { font-weight: 700; }
   </table>
   <p>Before writing, EmbrinOS checks the file's format, CPU, KGate version, size and checksum. An app is moved to wherever there is room, and you are asked before it replaces an older copy. The Menu shows the free room.</p>
   <p class="note">Screens 2 to 4 were captured with a test disk image. Reading a real card or drive has not been tried yet. exFAT, usual for cards over 32 GB, is not supported.</p>
-  <div class="foot"><span>EmbrinOS Guide</span><span>5</span></div>
+  <div class="foot"><span>EmbrinOS Guide</span><span>6</span></div>
 </section>
 
 <section class="page">
@@ -206,7 +220,7 @@ svg .b { font-weight: 700; }
     <figure><div class="screen"><img src="img/memory.png" alt=""></div><figcaption><b>Memory Match</b></figcaption></figure>
     <figure><div class="screen"><img src="img/stars.png" alt=""></div><figcaption><b>Star Dodge</b></figcaption></figure>
   </div>
-  <div class="foot"><span>EmbrinOS Guide</span><span>6</span></div>
+  <div class="foot"><span>EmbrinOS Guide</span><span>7</span></div>
 </section>
 
 <section class="page">
@@ -232,7 +246,7 @@ if (kg_sensor(KG_SENSOR_CHIP, &amp;chip) == 0) {
     <tr><td><code>KG_SENSOR_CONTROLS</code></td><td><code>kg_controls_t</code></td><td>One bit per direction, OK and button</td></tr>
   </table>
   <p class="note">The board has no motion, room temperature, humidity or pressure sensor. The microphone and the physical joystick still need checking by hand.</p>
-  <div class="foot"><span>EmbrinOS Guide</span><span>7</span></div>
+  <div class="foot"><span>EmbrinOS Guide</span><span>8</span></div>
 </section>
 
 <section class="page">
@@ -266,7 +280,7 @@ if (kg_sensor(KG_SENSOR_CHIP, &amp;chip) == 0) {
     <tr><td>Heap</td><td><code>malloc(size)</code>, <code>free(pointer)</code></td><td>Until freed or the Pod ends</td></tr>
   </table>
   <p class="note">Before a Pod starts and after it ends, EmbrinOS writes zeros over the whole 256 KB RAM area and the 1 MB frame. The full standard is in <code>docs/POD_STRUCTURE.md</code>.</p>
-  <div class="foot"><span>EmbrinOS Guide</span><span>8</span></div>
+  <div class="foot"><span>EmbrinOS Guide</span><span>9</span></div>
 </section>
 
 <section class="page">
@@ -306,7 +320,7 @@ if (kg_sensor(KG_SENSOR_CHIP, &amp;chip) == 0) {
     <tr><td>Reserved for start-up heap and interrupt stack</td><td></td><td>12 KB</td></tr>
   </table>
   <p>EmbrinOS stacks: supervisor 8 KB, heartbeat 1 KB, interrupts 8 KB. All are fixed when it is built.</p>
-  <div class="foot"><span>EmbrinOS Guide</span><span>9</span></div>
+  <div class="foot"><span>EmbrinOS Guide</span><span>10</span></div>
 </section>
 
 <section class="page">
@@ -339,7 +353,7 @@ if (kg_sensor(KG_SENSOR_CHIP, &amp;chip) == 0) {
               STACK 32768 HEAP 131072 SOURCES src/main.c)</pre>
   <p>A stack overflow stops the Pod. A <code>malloc</code> beyond the heap returns <code>NULL</code>, so check it.</p>
   <p class="note">The stack each app really uses has not been measured; 16 KB is a generous default.</p>
-  <div class="foot"><span>EmbrinOS Guide</span><span>10</span></div>
+  <div class="foot"><span>EmbrinOS Guide</span><span>11</span></div>
 </section>
 
 <section class="page">
@@ -373,7 +387,7 @@ if (kg_sensor(KG_SENSOR_CHIP, &amp;chip) == 0) {
     <tr><td>Closed or stopped</td><td>unchanged</td><td>256 KB wiped</td><td>1 MB wiped</td></tr>
     <tr><td>Uninstalled</td><td>place erased</td><td>none</td><td>none</td></tr>
   </table>
-  <div class="foot"><span>EmbrinOS Guide</span><span>11</span></div>
+  <div class="foot"><span>EmbrinOS Guide</span><span>12</span></div>
 </section>
 
 <section class="page">
@@ -418,7 +432,7 @@ int pod_main(void)
     <li>Press reset. The new icon appears on Home.</li>
   </ol>
   <p>For bigger stacks or heaps add <code>STACK 32768 HEAP 65536</code> before <code>SOURCES</code>.</p>
-  <div class="foot"><span>EmbrinOS Guide</span><span>12</span></div>
+  <div class="foot"><span>EmbrinOS Guide</span><span>13</span></div>
 </section>
 
 <section class="page">
@@ -449,7 +463,7 @@ int pod_main(void)
     <tr><td><code>kg_sensor(id, out)</code></td><td>Reads a sensor</td></tr>
   </table>
   <p class="note">A Pod that makes no call for 5 seconds is stopped. It can only touch its own memory, and nothing it holds survives after it closes.</p>
-  <div class="foot"><span>EmbrinOS Guide</span><span>13</span></div>
+  <div class="foot"><span>EmbrinOS Guide</span><span>14</span></div>
 </section>
 
 <section class="page">
@@ -480,7 +494,7 @@ int pod_main(void)
     <tr><td>Clock</td><td><code>kg_time_ms</code>, <code>kg_sleep_ms</code></td><td></td></tr>
   </table>
   <p class="note">Since KGate 0.5 a Pod can also use serial, I2C, SPI, CAN, PWM, analog and digital pins (see the SDK document). Since KGate 0.6 it can also keep files. No calls yet for the SD card, USB or network.</p>
-  <div class="foot"><span>EmbrinOS Guide</span><span>14</span></div>
+  <div class="foot"><span>EmbrinOS Guide</span><span>15</span></div>
 </section>
 
 <section class="page">
@@ -527,7 +541,7 @@ int pod_main(void)
     <tr><td>6</td><td><code>tests/</code>, then the board</td><td>Test good and bad arguments</td></tr>
   </table>
   <p>A new sensor needs no new call number: add an id and a structure to <code>kgate.h</code>, its size to <code>pod_sensor</code> in <code>kgate.c</code>, and read it in <code>port_sensor_read</code>. Never renumber or change an existing call: installed Pods depend on it.</p>
-  <div class="foot"><span>EmbrinOS Guide</span><span>15</span></div>
+  <div class="foot"><span>EmbrinOS Guide</span><span>16</span></div>
 </section>
 
 <section class="page">
@@ -562,7 +576,7 @@ int pod_main(void)
     <tr><td>user/sdk/src/kgate_arm.c</td><td>The call instructions; linked into every Pod</td></tr>
     <tr><td>user/sdk/gfx/pg.h, pg.c</td><td>Drawing library built on these calls</td></tr>
   </table>
-  <div class="foot"><span>EmbrinOS Guide</span><span>16</span></div>
+  <div class="foot"><span>EmbrinOS Guide</span><span>17</span></div>
 </section>
 
 <section class="page">
@@ -600,7 +614,7 @@ int pod_main(void)
     <tr><td>&ldquo;Was stopped&rdquo; on Home</td><td>The log shows the fault and address</td></tr>
   </table>
   <p class="note">There are no app permissions yet, so any installed app can use every driver that is switched on.</p>
-  <div class="foot"><span>EmbrinOS Guide</span><span>17</span></div>
+  <div class="foot"><span>EmbrinOS Guide</span><span>18</span></div>
 </section>
 
 </body>

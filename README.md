@@ -50,9 +50,14 @@ variables and heap use RAM, and that RAM is erased when the Pod ends for any rea
 | 8 | `sound` (Sound Meter) | Loudness, waveform and frequency bars from the microphone |
 | 9 | `chip` (Chip Monitor) | Processor temperature, supply and backup battery voltage |
 | 10 | `controls` (Control Pad) | Joystick and button, with a reaction test |
+| 11 | `photos` | Shows a picture stored with the app |
+| 13 | `ports` | Shows seven port types (serial, CAN, SPI, I2C, analog, digital, PWM), tried once a second |
+| 14 | `saver` | Counts taps and keeps them in a file |
+| 16 | `skyglide` | Hold to climb through four painted worlds (10 MB) |
+| 112 | `movie` (Movies) | Plays `.avi` (motion JPEG) and `.emv` films from SD or USB, with sound |
 
-Pods share 101 MB of flash in 128 KB blocks; one Pod can be up to 96 MB, and the Menu moves it
-to wherever there is room. The Menu also shows the free room. `hello`, `badread`, `spin` and
+Pods share 101 MB of flash in 128 KB blocks; one Pod can be up to 96 MB, and the Menu fits a new one
+in wherever there is room, moving others only if it must. The Menu also shows the free room. `hello`, `badread`, `spin` and
 `overflow` are test Pods and are not installed by default.
 
 `horizons` is a large Pod (9.2 MB): a gallery of twelve artworks that `make_art.py` paints when
@@ -68,6 +73,15 @@ shut down when the Pod ends. There are no permissions yet, so any Pod can use th
 The apps draw with `user/sdk/gfx/pg.h` (gradients, smooth shapes, own line font): a Pod draws a whole
 frame in its own RAM and hands it to the kernel with one `kg_blit` call.
 
+## Movies and sound
+
+The Movies Pod plays motion JPEG `.avi` files as they are (PCM sound, 48 kHz, up to 30 pictures a
+second, 800x480 at most, 2 GB at most) and `.emv` files made by `python tools/movie.py video.mp4`
+(needs ffmpeg). Tap the left or right side of the picture to go back or on ten seconds, the middle
+to pause; paused, the bar jumps to any place and **Full** hides the system bar (hold the top right
+corner for two seconds to leave). Sound is SAI1 and the WM8994 codec (`audio = on` in `embrin.cfg`);
+pictures are decoded by the chip's JPEG unit. KGate 0.7 and 0.8; see the SDK, section 12.
+
 ## Look
 
 At start-up the EmbrinOS logo is shown. Home shows eight icons a page; swipe sideways to change page (dots show which). Lettering is Inter
@@ -82,6 +96,7 @@ palette in `user/sdk/gfx/pg.h`.
 | Kernel on FreeRTOS, MPU sandbox, watchdog | Running two Pods at once |
 | SDRAM, 800x480 display, touch | Settings Pod |
 | Pods stored in and executed from QSPI flash; Pod files on LittleFS | Settings and Pods kept as files |
+| Movies and sound from SD or USB, full screen | Sound input from the jack |
 | Home screen, Menu install and uninstall | Permissions |
 | `embrin.cfg`, header-pin drivers, signed Pods | WebAssembly (WAMR) Pods |
 | | KyBoot, updates, ESP32-S3 port |
@@ -110,7 +125,7 @@ or pins. All header pins are 3.3 V.
 Also switchable: `mic`, `chip`, `controls`, `sdcard`, `usb`. Apps reach the buses with `kg_serial_*`,
 `kg_i2c`, `kg_spi`, `kg_can_*`, `kg_pwm`, `kg_adc_mv` and `kg_gpio_*` (KGate 0.5); the Ports app
 tries each one. Serial and CAN have been tested by loopback only; I2C, SPI, PWM and digital pins have
-not been tested against external parts. Not yet built: Ethernet, USB device, audio out, USB serial
+not been tested against external parts. Ethernet (`ethernet = on`, DHCP, ping and UDP in lwIP; excludes `mic`, both use PC1; on this board the PHY is only readable after solder-bridge changes, see the SDK) gets an address on a real network, and apps get TCP sockets, name lookup, an internet clock and random numbers (KGate 0.10). The Azure app uses them with mbedTLS (kept inside the app) to send readings to an Azure IoT Hub and show messages back; setup is in `tools/azure-certs.py` and `tools/azure-watch.py`. Not yet built: UDP and listening sockets, USB device, USB serial
 adapters, the [pins] section, and the other options of SRS Appendix A.
 
 ## Signed apps

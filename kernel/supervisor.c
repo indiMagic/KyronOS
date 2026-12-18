@@ -284,6 +284,7 @@ static void run_pod(uint32_t index)
     port_sensors_stop();
     port_io_stop();
     port_audio_stop();
+    port_net_stop();
     media_close();
     (void)port_pod_protect(NULL, 0, 0);
     /* Nothing of the Pod's stack, variables or heap outlives it. */

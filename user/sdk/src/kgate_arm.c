@@ -214,6 +214,17 @@ int32_t kg_audio_pause(int paused) { return audio(KG_AUDIO_PAUSE, 0, paused != 0
 int32_t kg_audio_volume(uint32_t percent) { return audio(KG_AUDIO_VOLUME, 0, percent); }
 int32_t kg_audio_stop(void) { return audio(KG_AUDIO_STOP, 0, 0); }
 
+int32_t kg_net_status(kg_net_t *out) { return (int32_t)kg_call(KG_CALL_NET, (uint32_t)out, 0); }
+
+int32_t kg_random(void *buf, uint32_t len) { return (int32_t)kg_call(KG_CALL_RANDOM, (uint32_t)buf, len); }
+
+int32_t kg_sock(uint32_t op, int32_t handle, void *buf, uint32_t len, uint32_t arg)
+{
+    const kg_sock_t r = {op, handle, (uint32_t)buf, len, arg};
+
+    return (int32_t)kg_call(KG_CALL_SOCK, (uint32_t)&r, 0);
+}
+
 int32_t kg_screen_full(int on) { return (int32_t)kg_call(KG_CALL_SCREEN_FULL, (uint32_t)on, 0); }
 
 int32_t kg_picture(const void *jpeg, uint32_t len, int x, int y)

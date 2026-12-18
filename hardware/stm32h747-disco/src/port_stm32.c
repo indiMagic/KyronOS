@@ -208,6 +208,9 @@ void port_sandbox_init(void)
     /* Keep speculative reads off the QSPI window, then open the 128 MB that exist. */
     region(MPU_REGION_NUMBER1, QSPI_ADDR, MPU_REGION_SIZE_256MB, MPU_REGION_NO_ACCESS, false, false, 0U);
     region(MPU_REGION_NUMBER2, QSPI_ADDR, MPU_REGION_SIZE_128MB, MPU_REGION_PRIV_RO, false, true, 0U);
+    /* Ethernet's descriptors, packet buffers and lwIP heap: DMA reads and writes them. */
+    region(MPU_REGION_NUMBER3, ETH_RAM_ADDR, MPU_REGION_SIZE_64KB, MPU_REGION_PRIV_RW, false,
+           false, 0U);
     region(MPU_REGION_NUMBER5, SENSOR_RAM_ADDR, MPU_REGION_SIZE_32KB, MPU_REGION_PRIV_RW, false,
            false, 0U); /* DMA writes here */
     HAL_MPU_Enable(MPU_PRIVILEGED_DEFAULT);

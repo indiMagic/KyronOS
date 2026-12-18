@@ -54,7 +54,7 @@ COVERS = {
                         "Guide 2.0", screens(["home1"])),
     "sdk.html": cover("Developer kit", "Software<br>Development Kit",
                       "Write, build, sign and install apps for EmbrinOS on the STM32H747I-DISCO.",
-                      "SDK 0.8", screens(["calculator", "paint", "skyglide", "sound"])),
+                      "SDK 0.10", screens(["calculator", "paint", "skyglide", "sound"])),
     "srs-cover.html": cover("KY-SRS-001", "Software<br>Requirements<br>Specification",
                             "Two boards, one kernel, sandboxed apps. Written when EmbrinOS was named "
                             "KyronOS; the text keeps that name.", "Version 2.0", LAYERS),

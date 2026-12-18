@@ -18,7 +18,7 @@
 
 extern I2C_HandleTypeDef hbus_i2c4; /* the touch screen's bus, also on D14/D15 */
 
-enum { UART, I2C, SPI, CAN, PWM, ADC_IN, GPIO, MIC, CHIP, CONTROLS, SDCARD, USB, AUDIO, COUNT };
+enum { UART, I2C, SPI, CAN, PWM, ADC_IN, GPIO, MIC, CHIP, CONTROLS, SDCARD, USB, AUDIO, ETHERNET, COUNT };
 
 static const port_driver_t drivers[COUNT] = {
     [UART] = {"uart8", "PJ8 PJ9", false},            /* D1 transmit, D0 receive */
@@ -34,6 +34,8 @@ static const port_driver_t drivers[COUNT] = {
     [SDCARD] = {"sdcard", "PC8 PC9 PC10 PC11 PC12 PD2", true},
     [USB] = {"usb", "", true},
     [AUDIO] = {"audio", "PE4 PE5 PE6 PG7", true},
+    /* RMII to the LAN8742. PC1 is also the microphone's data pin, so the two exclude each other. */
+    [ETHERNET] = {"ethernet", "PA1 PA2 PA7 PC1 PC4 PC5 PG11 PG12 PG13", false},
 };
 
 static uint32_t enabled, speed[COUNT], loops;
@@ -73,6 +75,11 @@ bool port_sensor_enabled(uint32_t id)
 bool port_media_enabled(uint32_t media)
 {
     return (enabled & (1U << (media == 0 ? SDCARD : USB))) != 0;
+}
+
+bool port_net_enabled(void)
+{
+    return (enabled & (1U << ETHERNET)) != 0;
 }
 
 bool port_audio_enabled(void)

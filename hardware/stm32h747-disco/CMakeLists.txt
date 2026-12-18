@@ -24,6 +24,36 @@ add_executable(embrinos
     src/flash.c
     src/media.c
     src/audio.c
+    src/ethernet.c
+    src/netsock.c
+    src/random.c
+    vendor/ethernet/lan8742/lan8742.c
+    vendor/hal/src/stm32h7xx_hal_eth.c
+    vendor/hal/src/stm32h7xx_hal_eth_ex.c
+    ../../third_party/lwip/src/core/init.c
+    ../../third_party/lwip/src/core/def.c
+    ../../third_party/lwip/src/core/inet_chksum.c
+    ../../third_party/lwip/src/core/ip.c
+    ../../third_party/lwip/src/core/mem.c
+    ../../third_party/lwip/src/core/memp.c
+    ../../third_party/lwip/src/core/netif.c
+    ../../third_party/lwip/src/core/pbuf.c
+    ../../third_party/lwip/src/core/raw.c
+    ../../third_party/lwip/src/core/stats.c
+    ../../third_party/lwip/src/core/sys.c
+    ../../third_party/lwip/src/core/timeouts.c
+    ../../third_party/lwip/src/core/udp.c
+    ../../third_party/lwip/src/core/tcp.c
+    ../../third_party/lwip/src/core/tcp_in.c
+    ../../third_party/lwip/src/core/tcp_out.c
+    ../../third_party/lwip/src/core/dns.c
+    ../../third_party/lwip/src/core/ipv4/dhcp.c
+    ../../third_party/lwip/src/core/ipv4/etharp.c
+    ../../third_party/lwip/src/core/ipv4/icmp.c
+    ../../third_party/lwip/src/core/ipv4/ip4.c
+    ../../third_party/lwip/src/core/ipv4/ip4_addr.c
+    ../../third_party/lwip/src/core/ipv4/ip4_frag.c
+    ../../third_party/lwip/src/netif/ethernet.c
     src/jpeg.c
     vendor/bsp/Components/wm8994/wm8994.c
     vendor/bsp/Components/wm8994/wm8994_reg.c
@@ -107,6 +137,8 @@ set_target_properties(embrinos PROPERTIES SUFFIX ".elf" LINK_DEPENDS ${LINKER_SC
 
 target_include_directories(embrinos PRIVATE
     src
+    vendor/ethernet/lan8742
+    ../../third_party/lwip/src/include
     ../../kernel/include
     ../../kernel
     ../../kernel/os

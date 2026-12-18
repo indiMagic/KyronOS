@@ -326,6 +326,90 @@ static int32_t pod_picture(const kgate_pod_t *pod, uint32_t ptr)
     return size;
 }
 
+/* Ethernet status for the Pod; starts the driver the first time. */
+static int32_t pod_net(const kgate_pod_t *pod, uint32_t ptr)
+{
+    kg_net_t *out = (kg_net_t *)(void *)(uintptr_t)ptr;
+    port_net_t net;
+
+    if (pod_ptr(pod, ptr, sizeof *out) == NULL || (ptr & 3U) != 0) {
+        return -1;
+    }
+    if (!port_net_enabled()) {
+        return KG_ERR_OFF;
+    }
+    if (!port_net_status(&net)) {
+        return -1;
+    }
+    kg_net_t r = {net.state, net.speed_mbit, net.full ? 1U : 0U, {0}, net.unmanaged ? KG_NET_UNMANAGED : 0U, net.ip, net.mask,
+                  net.gateway};
+    memcpy(r.mac, net.mac, sizeof r.mac);
+    memcpy(out, &r, sizeof r);
+    return 0;
+}
+
+/* Sockets and the clock for the Pod. The Pod's buffer is checked, and data is copied through the
+ * kernel so the network task never touches Pod memory. */
+static int32_t pod_sock(const kgate_pod_t *pod, uint32_t ptr)
+{
+    static uint8_t chunk[1024];
+    const uint8_t *arg = pod_ptr(pod, ptr, sizeof(kg_sock_t));
+    kg_sock_t r;
+
+    if (arg == NULL || (ptr & 3U) != 0) {
+        return -1;
+    }
+    memcpy(&r, arg, sizeof r);
+    if (r.op == KG_SOCK_TIME) {
+        return (int32_t)port_net_time();
+    }
+    if (!port_net_enabled()) {
+        return KG_ERR_OFF;
+    }
+    if (r.op > KG_SOCK_CLOSE) {
+        return -1;
+    }
+    port_net_t net;
+    if (!port_net_status(&net)) { /* also starts the driver the first time */
+        return -1;
+    }
+    if (r.op == KG_SOCK_OPEN || r.op == KG_SOCK_SEND) {
+        const uint8_t *data = r.len <= sizeof chunk ? pod_ptr(pod, r.buf, r.len) : NULL;
+        if (data == NULL) {
+            return -1;
+        }
+        memcpy(chunk, data, r.len);
+        return port_sock(r.op, r.handle, chunk, r.len, r.arg);
+    }
+    if (r.op == KG_SOCK_RECV) {
+        uint32_t room = r.len < sizeof chunk ? r.len : (uint32_t)sizeof chunk;
+        uint8_t *out = (uint8_t *)(uintptr_t)pod_ptr(pod, r.buf, room);
+        if (out == NULL) {
+            return -1;
+        }
+        const int32_t n = port_sock(r.op, r.handle, chunk, room, 0);
+        if (n > 0) {
+            memcpy(out, chunk, (uint32_t)n);
+        }
+        return n;
+    }
+    return port_sock(r.op, r.handle, NULL, 0, 0);
+}
+
+/* Random bytes for the Pod, written only into memory the Pod owns. */
+static int32_t pod_random(const kgate_pod_t *pod, uint32_t ptr, uint32_t len)
+{
+    uint8_t chunk[256];
+    uint8_t *out = len <= sizeof chunk ? (uint8_t *)(uintptr_t)pod_ptr(pod, ptr, len) : NULL;
+
+    if (out == NULL || len == 0 || !port_random(chunk, len)) {
+        return -1;
+    }
+    memcpy(out, chunk, len);
+    memset(chunk, 0, len);
+    return 0;
+}
+
 /* Hands the large memory to the Pod, wiped, the first time it asks (GATE-04, POD). */
 static uint32_t pod_big_memory(const kgate_pod_t *pod, uint32_t size_ptr)
 {
@@ -396,6 +480,15 @@ kgate_action_t kgate_call(const kgate_pod_t *pod, uint32_t number, uint32_t a0, 
         return KGATE_DONE;
     case KG_CALL_PICTURE:
         *result = (uint32_t)pod_picture(pod, a0);
+        return KGATE_DONE;
+    case KG_CALL_NET:
+        *result = (uint32_t)pod_net(pod, a0);
+        return KGATE_DONE;
+    case KG_CALL_SOCK:
+        *result = (uint32_t)pod_sock(pod, a0);
+        return KGATE_DONE;
+    case KG_CALL_RANDOM:
+        *result = (uint32_t)pod_random(pod, a0, a1);
         return KGATE_DONE;
     case KG_CALL_SCREEN_FULL:
         home_set_full(a0 != 0, pod->name);

@@ -109,6 +109,43 @@ void port_audio_pause(bool paused);
 /* 0 to 100. */
 void port_audio_volume(uint32_t percent);
 void port_audio_stop(void);
+
+/* Ethernet (since interface 0.9). The driver starts on the first port_net_status. */
+#define PORT_NET_NO_LINK 0U /* no cable */
+#define PORT_NET_LINK 1U    /* cable in, no address yet */
+#define PORT_NET_READY 2U   /* an address was given by DHCP */
+typedef struct {
+    uint32_t state;      /* PORT_NET_ */
+    uint32_t speed_mbit; /* 10 or 100; 0 without a link */
+    bool full;           /* full duplex */
+    bool unmanaged;      /* no answer from the PHY: speed assumed, link not known */
+    uint8_t mac[6];
+    uint32_t ip, mask, gateway; /* IPv4, first byte in the lowest byte; 0 until ready */
+} port_net_t;
+/* Whether embrin.cfg switches the driver on. */
+bool port_net_enabled(void);
+/* Starts the driver if needed and fills "out"; false if it is off or cannot start. */
+bool port_net_status(port_net_t *out);
+/* Takes the driver down and frees its pins and memory. */
+void port_net_stop(void);
+
+/* TCP sockets, name lookup and the clock (since interface 0.10). Every call returns at once; the
+ * caller waits. Needs the driver to be running and to have an address. */
+#define PORT_SOCK_OPEN 0  /* buf, len: host name or dotted address; arg: port. Returns a handle */
+#define PORT_SOCK_STATE 1 /* returns PORT_SOCK_CONNECTING .. PORT_SOCK_FAILED */
+#define PORT_SOCK_SEND 2  /* buf, len. Returns the bytes taken (0: full, try again) */
+#define PORT_SOCK_RECV 3  /* buf, len = room. Returns the bytes read (0: none yet) */
+#define PORT_SOCK_CLOSE 4
+#define PORT_SOCK_CONNECTING 0
+#define PORT_SOCK_CONNECTED 1
+#define PORT_SOCK_CLOSED 2 /* the other side closed; read what is left */
+#define PORT_SOCK_FAILED 3
+#define PORT_SOCK_ERR (-1)
+int32_t port_sock(uint32_t op, int32_t handle, void *buf, uint32_t len, uint32_t arg);
+/* Seconds since 1970 from the network clock; 0 until it has been set. */
+uint32_t port_net_time(void);
+/* Fills "out" with random bytes from the hardware generator (since interface 0.10). */
+bool port_random(void *out, uint32_t length);
 /* Decodes a JPEG into the drawing canvas at (x, y), no larger than max_w by max_h; returns
  * (width << 16) | height, or -1. */
 int32_t port_picture_decode(const uint8_t *jpeg, uint32_t len, uint32_t x, uint32_t y,

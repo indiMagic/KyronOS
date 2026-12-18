@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>EmbrinOS SDK 0.8</title>
+<title>EmbrinOS SDK 0.10</title>
 <link rel="stylesheet" href="../brand/cover.css">
 <style>
 /* Printed to docs/EmbrinOS_SDK.pdf by tools/make-docs.py. */
 @font-face { font-family: Inter; src: url(Inter.ttf); font-weight: 100 900; }
 @page { size: A4; margin: 17mm 17mm 18mm;
-  @bottom-left { content: "EmbrinOS SDK 0.8  \00B7  Codewave Labs"; font: 8pt Inter, sans-serif; color: #8e8e93; }
+  @bottom-left { content: "EmbrinOS SDK 0.10  \00B7  Codewave Labs"; font: 8pt Inter, sans-serif; color: #8e8e93; }
   @bottom-right { content: counter(page); font: 8pt Inter, sans-serif; color: #8e8e93; } }
 @page :first { margin: 0; @bottom-left { content: none; } @bottom-right { content: none; } }
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -46,14 +46,14 @@ li { margin-bottom: 1.2mm; }
 <div><span>Author</span><b>Indeep Sidhu</b></div>
 <div><span>Company</span><b>Codewave Labs, Canada</b></div>
 <div><span>Email</span><b>indeep@indeepsidhu.com</b></div>
-<div><span>Release</span><b>SDK 0.8<br>17 December 2026</b></div>
+<div><span>Release</span><b>SDK 0.10<br>17 December 2026</b></div>
 </div>
 </section>
 <!--/cover-->
 
 <img src="../brand/logo-horizontal.png" alt="EmbrinOS" style="height: 11mm; display: block; margin-bottom: 7mm">
-<h1>EmbrinOS SDK 0.8</h1>
-<p class="lead">How to write, build, sign and install an app (a <b>Pod</b>) for EmbrinOS on the STM32H747I-DISCO board. KGate API 0.8, 17 December 2026.<br>Indeep Sidhu &middot; Codewave Labs, Canada &middot; indeep@indeepsidhu.com</p>
+<h1>EmbrinOS SDK 0.10</h1>
+<p class="lead">How to write, build, sign and install an app (a <b>Pod</b>) for EmbrinOS on the STM32H747I-DISCO board. KGate API 0.10, 18 December 2026.<br>Indeep Sidhu &middot; Codewave Labs, Canada &middot; indeep@indeepsidhu.com</p>
 
 <h2>1. What a Pod is</h2>
 <p>A Pod is a C program built on its own. Its code runs straight from external flash. It runs one at a time, unprivileged, inside memory protection, and reaches the system only through <b>KGate</b> calls. When it ends, its RAM and drawing frame are erased.</p>
@@ -272,7 +272,7 @@ uint8_t *big = kg_big_memory(&amp;size);   /* zeroed; NULL if there is none */</
 <tr><td>Serial log</td><td><code>monitor.ps1</code>, 115200 baud, over the ST-LINK USB cable</td></tr>
 </table>
 
-<h2>12. Movies, sound and pictures (KGate 0.7, 0.8)</h2>
+<h2>12. Movies, sound, pictures, Ethernet and sockets (KGate 0.7 to 0.10)</h2>
 <p>The <b>Movies</b> app plays videos from an SD card or USB drive (FAT32), from the top folder or a <code>movies</code> folder, with sound on the headphone jack. It plays two kinds of file, each up to 2 GB:</p>
 <ul>
 <li><b>.avi</b> files as they are, if the pictures are <b>motion JPEG</b> (MJPG) and the sound is uncompressed PCM, 48 kHz, 16-bit, mono or stereo. Up to 30 pictures a second; width and height multiples of 16, at most 800&times;480.</li>
@@ -280,6 +280,7 @@ uint8_t *big = kg_big_memory(&amp;size);   /* zeroed; NULL if there is none */</
 </ul>
 <pre>python tools/movie.py holiday.mp4</pre>
 <p>An <code>.emv</code> picture is 768&times;432 at 24 frames a second, about 0.6 to 0.9 MB for each second.</p>
+<figure style="margin:3mm 0"><img src="img/movies-controls.png" alt="Movies controls" style="width:150mm;border-radius:2mm"><figcaption style="font-size:8pt;color:#6e6e73">The controls shown when a film is paused.</figcaption></figure>
 <p><b>Controls.</b> While playing, tap the left side of the picture to go back ten seconds, the right side to go on ten seconds, and the middle to pause. When paused there are buttons for Stop, Play, &minus;10s, +10s, Full and volume, and a tap on the progress bar jumps to that place in the film. <b>Full</b> hides the bar at the top so the picture has the whole screen; hold the top right corner for two seconds to leave the app. The picture is not enlarged: a 768&times;432 film keeps thin black borders. A file of 800&times;448 nearly fills the screen.</p>
 <p>The player reads half a second ahead so that sound never waits for a picture. A jump finds the nearest picture by its share of the file, so the time shown can be off by a second or two.</p>
 <table>
@@ -288,12 +289,17 @@ uint8_t *big = kg_big_memory(&amp;size);   /* zeroed; NULL if there is none */</
 <tr><td><code>kg_audio_start, _write, _played, _pause, _volume, _stop</code></td><td>48 kHz, 16-bit stereo. <code>_write</code> takes what fits in its queue of about 0.7 s; <code>_played</code> is the clock to show pictures by.</td></tr>
 <tr><td><code>kg_picture(jpeg, len, x, y)</code></td><td>Draws a JPEG with the chip's decoder: baseline colour, width and height multiples of 16.</td></tr>
 <tr><td><code>kg_screen_full(on)</code> (0.8)</td><td>Gives the app the whole 800&times;480 screen without the bar at the top, or takes the bar back. Drawing and touches then count from the screen's corner, and the screen is cleared. While it is on, holding the top right corner for two seconds closes the app.</td></tr>
+<tr><td><code>kg_net_status(&amp;kg_net_t)</code> (0.9)</td><td>Ethernet: link state, speed, MAC address and the IPv4 address, mask and gateway that DHCP gave. The driver starts at the first call and stops when the app ends. It needs <code>ethernet = on</code>, which excludes <code>mic</code> (both use pin PC1).</td></tr>
+<tr><td><code>kg_sock(op, handle, buf, len, arg)</code> (0.10)</td><td>TCP sockets, name lookup and the clock. <code>KG_SOCK_OPEN</code> takes a host name or dotted address in <code>buf</code> and the port in <code>arg</code>, and returns a handle at once; <code>_STATE</code> says <code>CONNECTING</code>, <code>CONNECTED</code>, <code>CLOSED</code> or <code>FAILED</code>; <code>_SEND</code> and <code>_RECV</code> return the bytes moved (0: full or nothing yet); <code>_CLOSE</code>; <code>_TIME</code> returns seconds since 1970 from the internet clock, or 0 until it is set. Every call returns at once, so the app does its own waiting. Three sockets at a time, up to 1024 bytes a call. The first call starts Ethernet, as <code>kg_net_status</code> does.</td></tr>
+<tr><td><code>kg_random(buf, len)</code> (0.10)</td><td>Up to 256 random bytes from the chip's hardware generator, good enough for keys.</td></tr>
 </table>
 <p>The driver <code>audio = on</code> in <code>embrin.cfg</code> allows sound.</p>
+<p><b>Ethernet on this board.</b> The PHY's management clock is on PC1, which the board routes to the microphone unless solder bridge SB8 is closed and SB21 opened (UM2411, table 6). The microphone then stops working. If the PHY cannot be read, EmbrinOS runs unmanaged: it cannot see the cable and assumes 100&nbsp;Mbit/s full duplex, and <code>kg_net_status</code> sets <code>KG_NET_UNMANAGED</code>. The stack is lwIP with DHCP, ARP, ping, UDP, TCP and DNS. DNS uses the server DHCP gives, then Google's 8.8.8.8 and 8.8.4.4 as a fall-back, and the clock is set over SNTP from <code>pool.ntp.org</code>.</p>
+<p><b>Encryption is the app's job.</b> The kernel offers plain TCP only; an app brings its own TLS, so the kernel stays small. The <b>Azure</b> app (<code>user/pods/azure</code>) is the example: mbedTLS 3.6 (TLS 1.2, ECDHE-RSA with AES-GCM), the hub's certificate checked against the DigiCert Global Root G2, and the board's own X.509 certificate as its sign-in, then MQTT 3.1.1 to an Azure IoT Hub. It sends the chip temperature, supply voltage and uptime every 10 seconds and shows messages sent from the cloud. The certificate and key are made once (see <code>tools/azure-certs.py</code>), kept in <code>~/.embrinos/azure/</code> outside the repository, and baked into the app file at build time. <code>tools/azure-watch.py</code> shows the device state and the hub's message count, and sends a message to the board.</p>
 
 <h2>13. Not in this release</h2>
-<p>Apps cannot yet use other files on the SD card, sound input from the jack, the clock and calendar, true random numbers, analog output, the watchdog, pulse counting, a second serial port, Ethernet, USB as a device or serial adapter, the camera, or DMA directly. There is no WebAssembly support and no ESP32-S3 version.</p>
-<p>The API only grows: existing calls are never changed or removed. An app runs on a system with the same or a later KGate version. KGate 0.2 added screen size, fill and text; 0.3 blit and touch; 0.4 sensors; 0.5 the header-pin ports; 0.6 files and big memory; 0.7 movie files, sound and pictures; 0.8 the full screen.</p>
+<p>Apps cannot yet use other files on the SD card, sound input from the jack, a calendar and time zones, analog output, the watchdog, pulse counting, a second serial port, UDP sockets and listening sockets, USB as a device or serial adapter, the camera, or DMA directly. There is no WebAssembly support and no ESP32-S3 version.</p>
+<p>The API only grows: existing calls are never changed or removed. An app runs on a system with the same or a later KGate version. KGate 0.2 added screen size, fill and text; 0.3 blit and touch; 0.4 sensors; 0.5 the header-pin ports; 0.6 files and big memory; 0.7 movie files, sound and pictures; 0.8 the full screen; 0.9 Ethernet status; 0.10 TCP sockets, name lookup, the clock and random numbers.</p>
 
 </body>
 </html>
